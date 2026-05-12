@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>DPP追溯系统原型</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/antd/5.13.2/reset.min.css" />
+  <link rel="stylesheet" href="./styles/custom.css" />
+</head>
+<body class="bg-slate-100 text-slate-800">
+  <header class="bg-white border-b border-slate-200 px-6 py-4 sticky top-0 z-10">
+    <h1 class="text-xl font-semibold">DPP追溯系统（简约版原型）</h1>
+    <p class="text-sm text-slate-500 mt-1">核心链路：采购半成品 -> 批次入库 -> 销售领料 -> 贴标写码 -> 包装出库 -> 发运交付 -> 扫码追溯</p>
+  </header>
+
+  <main class="p-4 md:p-6 space-y-4">
+    <section class="grid grid-cols-1 xl:grid-cols-2 gap-4">
+      <article class="card"><h2 class="card-title">1. 总览与核心指标</h2><iframe src="./pages/overview.html" title="overview"></iframe></article>
+      <article class="card"><h2 class="card-title">2. 采购与供应商送货</h2><iframe src="./pages/procurement.html" title="procurement"></iframe></article>
+      <article class="card"><h2 class="card-title">3. 批次入库与销售领料</h2><iframe src="./pages/warehouse.html" title="warehouse"></iframe></article>
+      <article class="card"><h2 class="card-title">4. 贴标写码与包装出库</h2><iframe src="./pages/label-pack.html" title="label-pack"></iframe></article>
+      <article class="card"><h2 class="card-title">5. 发运交付与签收</h2><iframe src="./pages/delivery.html" title="delivery"></iframe></article>
+      <article class="card"><h2 class="card-title">6. DPP追溯查询</h2><iframe src="./pages/trace.html" title="trace"></iframe></article>
+    </section>
+    <section class="card">
+      <h2 class="card-title">7. 小程序端（iPhone 15 视图）</h2>
+      <iframe src="./pages/miniapp.html" title="miniapp" class="h-[920px]"></iframe>
+    </section>
+  </main>
+</body>
+</html>

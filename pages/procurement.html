@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="../styles/custom.css" />
+</head>
+<body class="bg-slate-50 p-4">
+  <div class="bg-white border border-slate-200 rounded-xl p-4">
+    <h2 class="text-lg font-semibold">采购订单与供应商送货</h2>
+    <div class="grid grid-cols-4 gap-3 mt-3 text-sm">
+      <input class="border rounded-lg px-3 py-2" value="PO-20260421-001" />
+      <input class="border rounded-lg px-3 py-2" value="供应商：华源材料" />
+      <input class="border rounded-lg px-3 py-2" value="半成品：瓶身A" />
+      <button class="bg-blue-600 text-white rounded-lg px-3 py-2">创建采购订单</button>
+    </div>
+    <table class="w-full mt-4 text-sm">
+      <thead class="bg-slate-100"><tr><th class="p-2 text-left">PO号</th><th>到货日期</th><th>数量</th><th>状态</th></tr></thead>
+      <tbody><tr class="border-b"><td class="p-2">PO-20260421-001</td><td>2026-04-23</td><td>5,000</td><td><span class="tag tag-info">待送货</span></td></tr></tbody>
+    </table>
+  </div>
+  <div class="bg-white border border-slate-200 rounded-xl p-4 mt-4">
+    <h3 class="font-semibold">送货预约（ASN）</h3>
+    <div class="grid grid-cols-3 gap-3 mt-2 text-sm">
+      <input class="border rounded-lg px-3 py-2" value="车牌：沪A8M2Q9" />
+      <input class="border rounded-lg px-3 py-2" value="司机：李师傅" />
+      <button class="bg-emerald-600 text-white rounded-lg px-3 py-2">提交到货通知</button>
+    </div>
+  </div>
+</body>
+</html>

@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="../styles/custom.css" />
+</head>
+<body class="bg-slate-50 p-4">
+  <div class="bg-white border border-slate-200 rounded-xl p-4">
+    <h2 class="text-lg font-semibold">发运与交付</h2>
+    <table class="w-full mt-3 text-sm">
+      <thead class="bg-slate-100"><tr><th class="p-2 text-left">销售单</th><th>客户</th><th>数量</th><th>状态</th></tr></thead>
+      <tbody><tr class="border-b"><td class="p-2">SO-20260421-19</td><td>瑞德商贸</td><td>600</td><td><span class="tag tag-info">待发运</span></td></tr></tbody>
+    </table>
+  </div>
+  <div class="bg-white border border-slate-200 rounded-xl p-4 mt-4">
+    <h3 class="font-semibold">配送信息</h3>
+    <div class="grid grid-cols-4 gap-3 mt-2 text-sm">
+      <input class="border rounded-lg px-3 py-2" value="车次：TRIP-260421-08" />
+      <input class="border rounded-lg px-3 py-2" value="司机：张勇" />
+      <input class="border rounded-lg px-3 py-2" value="预计到达：04-22 09:30" />
+      <button class="bg-indigo-600 text-white rounded-lg px-3 py-2">确认发运</button>
+    </div>
+  </div>
+</body>
+</html>

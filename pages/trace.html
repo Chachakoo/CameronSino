@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="../styles/custom.css" />
+</head>
+<body class="bg-slate-50 p-4">
+  <div class="grid grid-cols-5 gap-4">
+    <section class="col-span-3 bg-white border border-slate-200 rounded-xl p-4">
+      <h2 class="text-lg font-semibold">DPP追溯查询</h2>
+      <div class="flex gap-2 mt-3 text-sm">
+        <input class="border rounded-lg px-3 py-2 flex-1" value="FGA1-B24042103-000128" />
+        <button class="bg-blue-600 text-white rounded-lg px-4 py-2">查询</button>
+      </div>
+      <ul class="mt-4 text-sm space-y-2">
+        <li class="p-2 rounded bg-slate-100">采购：PO-20260421-001 / 华源材料</li>
+        <li class="p-2 rounded bg-slate-100">入库：批次 B240421-03 / 库位 A-02-18</li>
+        <li class="p-2 rounded bg-slate-100">领料：SO-20260421-19 -> WO-20260421-07</li>
+        <li class="p-2 rounded bg-slate-100">包装：CTN-20260421-018</li>
+        <li class="p-2 rounded bg-slate-100">发运：TRIP-260421-08 -> 瑞德商贸</li>
+      </ul>
+    </section>
+    <section class="col-span-2 bg-white border border-slate-200 rounded-xl p-4">
+      <h3 class="font-semibold">二维码</h3>
+      <img class="w-44 h-44 mx-auto mt-4 border rounded-lg" src="https://api.qrserver.com/v1/create-qr-code/?size=220x220&data=FGA1-B24042103-000128" alt="二维码" />
+      <p class="text-xs text-slate-500 mt-3">扫码后在小程序查看完整链路。</p>
+    </section>
+  </div>
+</body>
+</html>

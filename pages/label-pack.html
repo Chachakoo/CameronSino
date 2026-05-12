@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="../styles/custom.css" />
+</head>
+<body class="bg-slate-50 p-4">
+  <div class="grid grid-cols-2 gap-4">
+    <section class="bg-white border border-slate-200 rounded-xl p-4">
+      <h2 class="text-lg font-semibold">贴标写码</h2>
+      <div class="text-sm text-slate-700 mt-2 space-y-1">
+        <p>工单：WO-20260421-07</p><p>销售单：SO-20260421-19</p><p>计划：600 件</p>
+      </div>
+      <button class="mt-4 w-full bg-blue-600 text-white rounded-lg py-2">开始贴标并写入二维码</button>
+    </section>
+    <section class="bg-white border border-slate-200 rounded-xl p-4">
+      <h3 class="font-semibold">二维码字段</h3>
+      <ul class="text-sm text-slate-700 mt-2 space-y-1">
+        <li>SKU</li><li>批次号</li><li>采购单号</li><li>工单号</li><li>包装箱号</li><li>时间戳</li>
+      </ul>
+    </section>
+  </div>
+  <div class="bg-white border border-slate-200 rounded-xl p-4 mt-4">
+    <h3 class="font-semibold">包装出库</h3>
+    <div class="grid grid-cols-4 gap-3 mt-2 text-sm">
+      <input class="border rounded-lg px-3 py-2" value="箱号：CTN-20260421-018" />
+      <input class="border rounded-lg px-3 py-2" value="每箱：24" />
+      <input class="border rounded-lg px-3 py-2" value="总箱：25" />
+      <button class="bg-emerald-600 text-white rounded-lg px-3 py-2">确认包装出库</button>
+    </div>
+  </div>
+</body>
+</html>

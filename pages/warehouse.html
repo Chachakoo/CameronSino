@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="../styles/custom.css" />
+</head>
+<body class="bg-slate-50 p-4">
+  <div class="bg-white border border-slate-200 rounded-xl p-4">
+    <h2 class="text-lg font-semibold">半成品批次入库</h2>
+    <div class="grid grid-cols-5 gap-2 mt-3 text-sm">
+      <input class="border rounded-lg px-3 py-2" value="批次：B240421-03" />
+      <input class="border rounded-lg px-3 py-2" value="库位：A-02-18" />
+      <input class="border rounded-lg px-3 py-2" value="数量：1200" />
+      <input class="border rounded-lg px-3 py-2" value="质检：合格" />
+      <button class="bg-blue-600 text-white rounded-lg px-3 py-2">确认入库</button>
+    </div>
+  </div>
+  <div class="bg-white border border-slate-200 rounded-xl p-4 mt-4">
+    <h3 class="font-semibold">销售订单领料</h3>
+    <div class="grid grid-cols-4 gap-3 mt-2 text-sm">
+      <input class="border rounded-lg px-3 py-2" value="SO-20260421-19" />
+      <input class="border rounded-lg px-3 py-2" value="批次：B240421-03" />
+      <input class="border rounded-lg px-3 py-2" value="领料：600" />
+      <button class="bg-indigo-600 text-white rounded-lg px-3 py-2">执行领料出库</button>
+    </div>
+  </div>
+</body>
+</html>

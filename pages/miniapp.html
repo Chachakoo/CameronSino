@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="../styles/custom.css" />
+</head>
+<body class="bg-slate-100 p-6">
+  <div class="phone-shell">
+    <div class="phone-screen">
+      <header class="bg-emerald-600 text-white px-4 py-3">
+        <p class="text-xs opacity-90">DPP小程序</p>
+        <h2 class="text-lg font-semibold">扫码追溯</h2>
+      </header>
+      <main class="p-3 space-y-3">
+        <div class="bg-white rounded-xl p-3 border border-slate-200">
+          <p class="text-sm font-semibold">扫码结果</p>
+          <p class="text-xs text-slate-500 mt-1">编码：FGA1-B24042103-000128</p>
+          <p class="text-sm mt-2"><span class="tag tag-ok">正品</span> 链路完整</p>
+        </div>
+        <div class="bg-white rounded-xl p-3 border border-slate-200">
+          <p class="text-sm font-semibold">关键节点</p>
+          <ul class="text-xs text-slate-700 mt-2 space-y-1">
+            <li>采购：PO-20260421-001</li>
+            <li>批次：B240421-03</li>
+            <li>贴标：2026-04-21 15:22</li>
+            <li>发运：TRIP-260421-08</li>
+          </ul>
+        </div>
+        <button class="w-full bg-emerald-600 text-white rounded-lg py-2 text-sm">查看完整追溯报告</button>
+      </main>
+    </div>
+  </div>
+</body>
+</html>

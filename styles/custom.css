@@ -1,0 +1,14 @@
+body { font-family: Inter, "PingFang SC", "Microsoft YaHei", sans-serif; }
+.card { background: #fff; border: 1px solid #e2e8f0; border-radius: 12px; padding: 12px; }
+.card-title { font-size: 15px; font-weight: 600; margin-bottom: 10px; color: #0f172a; }
+iframe { width: 100%; height: 560px; border: 1px solid #e2e8f0; border-radius: 10px; background: #f8fafc; }
+.kpi { background: #fff; border: 1px solid #e2e8f0; border-radius: 10px; padding: 10px; }
+.tag { display: inline-flex; padding: 2px 8px; font-size: 12px; border-radius: 999px; }
+.tag-ok { background: #dcfce7; color: #166534; }
+.tag-warn { background: #ffedd5; color: #9a3412; }
+.tag-info { background: #dbeafe; color: #1e40af; }
+.phone-shell {
+  width: 390px; height: 844px; margin: 0 auto; background: #0f172a;
+  border-radius: 44px; padding: 14px; box-shadow: 0 20px 38px rgba(0, 0, 0, .25);
+}
+.phone-screen { width: 100%; height: 100%; border-radius: 32px; overflow: hidden; background: #f8fafc; }
