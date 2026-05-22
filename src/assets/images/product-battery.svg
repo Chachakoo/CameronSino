@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 200" fill="none">
+  <rect width="240" height="200" fill="#f8f9fb"/>
+  <rect x="30" y="70" width="90" height="60" rx="6" fill="#e8ecf0" stroke="#c8d0d8" stroke-width="1.5"/>
+  <rect x="120" y="82" width="8" height="36" rx="2" fill="#c8d0d8"/>
+  <rect x="38" y="78" width="74" height="44" rx="3" fill="#fff" stroke="#d0d8e0"/>
+  <text x="75" y="106" text-anchor="middle" font-size="11" fill="#888" font-family="Arial">6200mAh</text>
+  <rect x="145" y="40" width="70" height="130" rx="10" fill="#1a1a2e" stroke="#333" stroke-width="2"/>
+  <rect x="152" y="50" width="56" height="100" rx="4" fill="#2d2d44"/>
+  <rect x="168" y="155" width="24" height="4" rx="2" fill="#555"/>
+  <circle cx="180" cy="70" r="3" fill="#0066cc" opacity="0.6"/>
+</svg>
