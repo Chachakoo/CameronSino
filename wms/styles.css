@@ -183,7 +183,16 @@ a { color: inherit; }
 }
 .nav-home { color: #fff; }
 .nav-l1:hover, .nav-home:hover { background: var(--nav-2); }
-.nav-l1 .cnt { font-weight: 400; font-size: 12px; color: #7f948c; }
+.nav-l1 .chev {
+  width: 7px;
+  height: 7px;
+  border-right: 1.5px solid #9bb0a8;
+  border-bottom: 1.5px solid #9bb0a8;
+  transform: rotate(-45deg);
+  transition: transform 160ms ease;
+  margin-right: 2px;
+}
+.nav-group.open .nav-l1 .chev { transform: rotate(45deg); }
 .nav-children { display: none; padding-bottom: 4px; }
 .nav-group.open .nav-children { display: block; }
 .nav-l3 {

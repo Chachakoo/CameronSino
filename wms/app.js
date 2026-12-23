@@ -12,6 +12,7 @@
   let flash = null;
   let navOpen = false;
   let openGroups = null;
+  let lastNavHash = null;
   let searchText = "";
   let asnTab = "";
 
@@ -59,10 +60,13 @@
     const user = WMS.user(state);
     const hash = location.hash || "#/home";
     if (!openGroups) openGroups = new Set([groupOf(hash)]);
-    openGroups.add(groupOf(hash));
+    if (hash !== lastNavHash) {
+      openGroups.add(groupOf(hash));
+      lastNavHash = hash;
+    }
     const nav = routes.map(([group, items]) => `
       <div class="nav-group ${openGroups.has(group) ? "open" : ""}">
-        <button class="nav-l1" type="button" data-group="${esc(group)}"><span>${group}</span><span class="cnt">${items.length}</span></button>
+        <button class="nav-l1" type="button" data-group="${esc(group)}" aria-expanded="${openGroups.has(group) ? "true" : "false"}"><span>${group}</span><span class="chev" aria-hidden="true"></span></button>
         <div class="nav-children">
           ${items.map(([href, label]) => `<a href="${href}" class="nav-l3 ${hash === href ? "active" : ""}">${label}</a>`).join("")}
         </div>
