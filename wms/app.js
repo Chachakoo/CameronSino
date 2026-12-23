@@ -10,6 +10,10 @@
 
   let state = WMS.load();
   let flash = null;
+  let navOpen = false;
+  let openGroups = null;
+  let searchText = "";
+  let asnTab = "";
 
   const $ = (sel, root) => (root || document).querySelector(sel);
   function esc(v) {
@@ -25,6 +29,14 @@
   function statusTag(status) {
     const map = { 待到货: "warn", 待IQC: "warn", 待收货: "warn", 待上架: "warn", 已完成: "ok", 已关闭: "bad", 待审批: "warn", 已生效: "ok", 已驳回: "bad", 已审核: "ok", 待审核: "warn" };
     return tag(status, map[status] || "");
+  }
+  function stockTag(status) {
+    const map = { available: "ok", locked: "info", frozen: "warn", qc_hold: "warn", pending_putaway: "warn", defective: "bad", in_transit: "info" };
+    return tag(WMS.STATUS[status] || status, map[status] || "");
+  }
+  function groupOf(hash) {
+    const found = routes.find(([, items]) => items.some(([href]) => href === hash));
+    return found ? found[0] : "工作台";
   }
 
   function saveAndRender(message, isErr) {
@@ -46,40 +58,55 @@
   function layout(title, lead, body) {
     const user = WMS.user(state);
     const hash = location.hash || "#/home";
+    if (!openGroups) openGroups = new Set([groupOf(hash)]);
+    openGroups.add(groupOf(hash));
     const nav = routes.map(([group, items]) => `
-      <div class="nav-group"><h3>${group}</h3>
-        ${items.map(([href, label]) => `<a href="${href}" class="${hash === href ? "active" : ""}">${label}</a>`).join("")}
-      </div>`).join("");
-    return `
-      <div class="app">
-        <aside class="side">
-          <div class="brand">CS WMS<small>第一阶段原型 · 示例数据</small></div>
-          <nav class="nav">${nav}</nav>
-        </aside>
-        <div class="main">
-          <header class="top">
-            <div>
-              <strong>${esc(title)}</strong>
-              <div class="muted">${esc(whName(state.currentWh))} · ${esc(user.name)}</div>
-            </div>
-            <div class="who">
-              <select id="wh">${state.warehouses.map((w) => `<option value="${w.code}" ${w.code === state.currentWh ? "selected" : ""}>${esc(w.name)}</option>`).join("")}</select>
-              <select id="user">${state.users.map((u) => `<option value="${u.id}" ${u.id === state.currentUserId ? "selected" : ""}>${esc(u.name)} · ${esc(u.role)}</option>`).join("")}</select>
-              <button class="btn secondary" id="reset">恢复示例数据</button>
-            </div>
-          </header>
-          <main class="content">
-            <h1>${esc(title)}</h1>
-            <p class="lead">${lead}</p>
-            ${flash ? `<div class="flash ${flash.err ? "err" : ""}">${esc(flash.text)}</div>` : ""}
-            ${body}
-          </main>
+      <div class="nav-group ${openGroups.has(group) ? "open" : ""}">
+        <button class="nav-l1" type="button" data-group="${esc(group)}"><span>${group}</span><span class="cnt">${items.length}</span></button>
+        <div class="nav-children">
+          ${items.map(([href, label]) => `<a href="${href}" class="nav-l3 ${hash === href ? "active" : ""}">${label}</a>`).join("")}
         </div>
+      </div>`).join("");
+    const hits = searchText.trim() ? routes.flatMap(([group, items]) => items.filter(([, label]) => label.includes(searchText.trim()) || group.includes(searchText.trim())).map(([href, label]) => [href, label, group])) : [];
+    return `
+      <header class="topbar">
+        <button class="icon-btn" id="menuBtn" type="button" aria-label="打开菜单">☰</button>
+        <a class="brand" href="#/home">
+          <span class="brand-mark">CS</span>
+          <span class="brand-text">仓库管理 WMS<small>示例作业台 · 第一阶段</small></span>
+        </a>
+        <div class="top-search">
+          <input id="pageSearch" placeholder="搜索页面" value="${esc(searchText)}" />
+          ${hits.length ? `<div class="search-pop">${hits.map(([href, label, group]) => `<button type="button" data-go="${href}"><span>${esc(label)}</span><span class="muted">${esc(group)}</span></button>`).join("")}</div>` : ""}
+        </div>
+        <label class="top-select"><span>仓库</span><select id="wh">${state.warehouses.map((w) => `<option value="${w.code}" ${w.code === state.currentWh ? "selected" : ""}>${esc(w.name)} ${esc(w.code)}</option>`).join("")}</select></label>
+        <label class="top-select"><span>用户</span><select id="user">${state.users.map((u) => `<option value="${u.id}" ${u.id === state.currentUserId ? "selected" : ""}>${esc(u.name)} · ${esc(u.role)}</option>`).join("")}</select></label>
+        <button class="btn secondary" id="reset">恢复示例</button>
+        <div class="user-chip"><span class="avatar">${esc(user.name.slice(0, 1))}</span><span>${esc(user.name)} · ${esc(whName(state.currentWh))}</span></div>
+      </header>
+      <div class="layout">
+        <nav class="sidebar ${navOpen ? "open" : ""}">
+          <a class="nav-home" href="#/home">作业看板</a>
+          ${nav}
+          <div class="side-foot">示例环境，不连接生产 ERP。波兰仓编码暂用 WH-PL。</div>
+        </nav>
+        <main class="main">
+          <div class="crumb">仓储管理 / ${esc(groupOf(hash))} / <b>${esc(title)}</b></div>
+          <div class="page-head">
+            <div>
+              <h1>${esc(title)}</h1>
+              <p class="lead">${lead}</p>
+              <div class="tags"><span class="tag ver">第一阶段</span><span class="tag">示例数据</span></div>
+            </div>
+          </div>
+          ${flash ? `<div class="flash ${flash.err ? "err" : ""}">${esc(flash.text)}</div>` : ""}
+          ${body}
+        </main>
       </div>`;
   }
 
   function table(headers, rows) {
-    return `<table><thead><tr>${headers.map((h) => `<th>${h}</th>`).join("")}</tr></thead><tbody>${rows.join("") || `<tr><td colspan="${headers.length}" class="muted">没有记录</td></tr>`}</tbody></table>`;
+    return `<div class="list-card table-wrap"><table><thead><tr>${headers.map((h) => `<th>${h}</th>`).join("")}</tr></thead><tbody>${rows.join("") || `<tr><td colspan="${headers.length}" class="muted">没有记录</td></tr>`}</tbody></table></div>`;
   }
 
   function home() {
@@ -94,13 +121,38 @@
       ["可用库存", sum.available, "#/inventory"],
       ["待检 / 待上架", sum.qc + sum.pending, "#/inventory"]
     ];
-    return layout("作业看板", "点击数字进入对应列表。贴标、出库、调拨待办在后续阶段接入。", `
-      <div class="note">当前是可操作原型，数据保存在本机浏览器。仓库、型号和库存都是示例，不是生产 ERP 账。波兰仓编码尚未定稿，暂用 WH-PL。</div>
-      <div class="grid cards">${cards.map(([k, v, href]) => `<a class="card" href="${href}" style="text-decoration:none;color:inherit"><div class="k">${k}</div><div class="v">${v}</div></a>`).join("")}</div>
-      <div class="card" style="margin-top:12px">
-        <div class="k">本仓库存口径</div>
-        <p>在库 ${sum.onHand} · 可用 ${sum.available} · 锁定 ${sum.locked} · 冻结 ${sum.frozen} · 待检 ${sum.qc} · 待上架 ${sum.pending} · 不良 ${sum.defective} · 在途 ${sum.transit}</p>
+    return layout("作业看板", "按当前仓库查看今日待办。贴标、出库、调拨待办在后续阶段接入。", `
+      <section class="hero">
+        <div>
+          <h1>${esc(whName(wh))} · 今日作业</h1>
+          <p>示例账套，数据保存在本机浏览器。签收后进入待检，上架后才计入可用。波兰仓编码尚未定稿，暂用 WH-PL。</p>
+          <div class="btn-row">
+            <a class="btn" href="#/asn">处理到货预约</a>
+            <a class="btn secondary" href="#/scan">扫码查包装</a>
+            <a class="btn secondary" href="#/inventory">查看多维库存</a>
+          </div>
+        </div>
+        <div class="stats">
+          <div class="stat"><b>${sum.available}</b><span>可用库存</span></div>
+          <div class="stat"><b>${sum.onHand}</b><span>在库</span></div>
+          <div class="stat"><b>${sum.qc + sum.pending}</b><span>待检 / 待上架</span></div>
+          <div class="stat"><b>${count("待到货") + count("待IQC")}</b><span>待到货与待质检</span></div>
+        </div>
+      </section>
+      <div class="grid cards">${cards.map(([k, v, href]) => `<a class="metric" href="${href}"><div class="k">${k}</div><div class="v">${v}</div><div class="hint">进入处理</div></a>`).join("")}</div>
+      <section class="panel section pad">
+        <h2>本仓库存口径</h2>
+        <div class="stat-row">
+          ${[["在库", sum.onHand], ["可用", sum.available], ["锁定", sum.locked], ["冻结", sum.frozen], ["待检", sum.qc], ["待上架", sum.pending], ["不良", sum.defective], ["在途", sum.transit]].map(([k, v]) => `<div class="stat"><span>${k}</span><b>${v}</b></div>`).join("")}
+        </div>
         <p class="muted">可用量只统计已上架且未锁定、未冻结的数量。收货后、上架前的数量不可用。</p>
+      </section>
+      <div class="section-title">本阶段可操作</div>
+      <div class="mod-grid">
+        <a class="mod-card" href="#/asn"><h3>到货预约</h3><p>签收、IQC、收货、上架</p></a>
+        <a class="mod-card" href="#/scan"><h3>扫码查包装</h3><p>已审核方案的三层包装和整箱尾箱</p></a>
+        <a class="mod-card" href="#/inventory"><h3>多维库存</h3><p>仓库、库位、批次、状态</p></a>
+        <a class="mod-card" href="#/adjust"><h3>库存调整</h3><p>主管审批后才改库存</p></a>
       </div>`);
   }
 
@@ -117,10 +169,10 @@
     const locs = state.locations.filter((l) => l.wh === wh);
     return layout("库区库位", "库位沿用货架-层-格。美国仓和波兰仓已补示例库位。打印只生成预览，不连接标签机。", `
       <div class="toolbar no-print"><button class="btn" id="printLoc">打印当前仓库位码</button></div>
-      <h2>库区</h2>
-      ${table(["库区编码", "类型", "名称"], zones.map((z) => `<tr><td>${esc(z.code)}</td><td>${esc(z.type)}</td><td>${esc(z.name)}</td></tr>`))}
-      <h2 style="margin-top:16px">库位</h2>
-      ${table(["库位码", "库区", "类型", "容量", "拣货顺序"], locs.map((l) => `<tr><td>${esc(l.code)}</td><td>${esc(l.zone)}</td><td>${esc(l.type)}</td><td>${l.capacity}</td><td>${l.pickSeq}</td></tr>`))}
+      <div class="section"><h2>库区</h2>
+      ${table(["库区编码", "类型", "名称"], zones.map((z) => `<tr><td>${esc(z.code)}</td><td>${esc(z.type)}</td><td>${esc(z.name)}</td></tr>`))}</div>
+      <div class="section"><h2>库位</h2>
+      ${table(["库位码", "库区", "类型", "容量", "拣货顺序"], locs.map((l) => `<tr><td>${esc(l.code)}</td><td>${esc(l.zone)}</td><td>${esc(l.type)}</td><td>${l.capacity}</td><td>${l.pickSeq}</td></tr>`))}</div>
     `);
   }
 
@@ -171,7 +223,7 @@
 
   function scanPage() {
     return layout("扫码查包装", "输入型号或出库数量，只读取已审核方案。待审核方案不会出现在这里。", `
-      <div class="toolbar">
+      <div class="toolbar big-scan">
         <input id="scanSku" placeholder="电池型号" value="CS-18650-3000" />
         <input id="scanQty" type="number" min="1" value="1000" />
         <button class="btn" id="scanGo">查询</button>
@@ -193,29 +245,35 @@
     const plan = WMS.cartonPlan(scheme, qty);
     const p = product(sku);
     box.innerHTML = `
-      <div class="pack">
-        <article><div class="muted">产品包装盒</div><div class="big">${esc(l1.code)}</div><div>${esc(l1.name)}</div><div>1 块 / 盒 · ${esc(l1.cell)}</div></article>
-        <article><div class="muted">小包装盒</div><div class="big">${esc(l2.code)}</div><div>${esc(l2.name)}</div><div>每盒 ${scheme.n} 个产品盒</div></article>
-        <article><div class="muted">大外箱</div><div class="big">${esc(l3.code)}</div><div>${esc(l3.name)}</div><div>每箱 ${scheme.m} 个小盒，共 ${plan.perBox} 块</div></article>
+      <div class="pack-layers">
+        <article class="layer l1"><div class="lv">第一层</div><div class="muted">产品包装盒</div><div class="code">${esc(l1.code)}</div><div>${esc(l1.name)}</div><div class="muted">1 块 / 盒 · ${esc(l1.cell)}</div></article>
+        <article class="layer l2"><div class="lv">第二层</div><div class="muted">小包装盒</div><div class="code">${esc(l2.code)}</div><div>${esc(l2.name)}</div><div class="muted">每盒 ${scheme.n} 个产品盒</div></article>
+        <article class="layer l3"><div class="lv">第三层</div><div class="muted">大外箱</div><div class="code">${esc(l3.code)}</div><div>${esc(l3.name)}</div><div class="muted">每箱 ${scheme.m} 个小盒，共 ${plan.perBox} 块</div></article>
       </div>
-      <div class="card" style="margin-top:12px">
+      <section class="panel section pad">
+        <h2>本单装箱</h2>
         <div>订单 ${qty} 块：整箱 ${plan.full} 箱，尾数 ${plan.tail} 块，尾箱需 ${plan.tailInner} 个小盒，合计外箱 ${plan.cartons} 个。</div>
         <div class="muted">单块净重 ${p.netG} g。DG：${esc(p.un || "非锂电")}。${p.dpp ? "该型号需要 DPP 码。" : "该型号不要求 DPP 码。"}</div>
-      </div>`;
+      </section>`;
   }
 
   function asnPage() {
-    const rows = state.asns.filter((a) => a.wh === state.currentWh).map((a) => {
+    const docs = state.asns.filter((a) => a.wh === state.currentWh).filter((a) => !asnTab || a.status === asnTab);
+    const tabs = ["", "待到货", "待IQC", "待收货", "待上架", "已完成"];
+    const rows = docs.map((a) => {
       let action = "";
       if (a.status === "待到货") action = `<button class="btn" data-sign="${a.id}">签收</button>`;
       if (a.status === "待IQC") action = `<button class="btn" data-iqc-pass="${a.id}">IQC合格</button> <button class="btn danger" data-iqc-fail="${a.id}">整批不良</button>`;
       if (a.status === "待收货") action = `<button class="btn" data-receive="${a.id}">按合格数收货</button>`;
       if (a.status === "待上架") action = `<button class="btn" data-putaway="${a.id}">上架到 ${esc(a.suggestCell)}</button>`;
-      return `<tr><td>${esc(a.id)}</td><td>${esc(a.po)}</td><td>${esc(a.supplier)}</td><td>${esc(a.lines[0].sku)}</td><td>${a.lines[0].qty}</td><td>${statusTag(a.status)}</td><td>${esc(a.batch || "—")}</td><td>${action}</td></tr>`;
+      return `<tr><td>${esc(a.id)}</td><td>${esc(a.po)}</td><td>${esc(a.supplier)}</td><td>${esc(a.lines[0].sku)}</td><td>${a.lines[0].qty}</td><td>${statusTag(a.status)}</td><td>${esc(a.batch || "—")}</td><td><div class="ops">${action}</div></td></tr>`;
     });
     return layout("到货预约", "流程：签收进入待检，IQC 合格后才能收货，收货生成批次，上架后才变为可用。", `
       <div class="note">示例预约 ASN-20261223-01 可按按钮走完。签收会把 200 块记入待检；上架前这些数量不计入可用。</div>
-      ${table(["ASN", "采购单", "供应商", "型号", "数量", "状态", "批次", "操作"], rows)}
+      <div class="list-card">
+        <div class="tabs">${tabs.map((tab) => `<button type="button" class="tab ${asnTab === tab ? "active" : ""}" data-asn-tab="${tab}">${tab || "全部"}</button>`).join("")}</div>
+        <div class="table-wrap"><table><thead><tr>${["ASN", "采购单", "供应商", "型号", "数量", "状态", "批次", "操作"].map((h) => `<th>${h}</th>`).join("")}</tr></thead><tbody>${rows.join("") || `<tr><td colspan="8" class="muted">没有记录</td></tr>`}</tbody></table></div>
+      </div>
     `);
   }
 
@@ -239,18 +297,20 @@
     const rows = state.inventory.filter((r) => r.wh === state.currentWh)
       .filter((r) => !q || r.sku.includes(q) || r.cell.includes(q) || r.batch.includes(q))
       .filter((r) => !status || r.status === status)
-      .map((r) => `<tr><td>${esc(r.sku)}</td><td>${esc(r.cell)}</td><td>${esc(r.zone)}</td><td>${esc(r.batch)}</td><td>${tag(WMS.STATUS[r.status])}</td><td>${r.qty}</td></tr>`);
+      .map((r) => `<tr><td>${esc(r.sku)}</td><td>${esc(r.cell)}</td><td>${esc(r.zone)}</td><td>${esc(r.batch)}</td><td>${stockTag(r.status)}</td><td>${r.qty}</td></tr>`);
     const sum = WMS.stockSummary(state, state.currentWh);
     return layout("多维库存", "按仓库、库位、批次和状态查看。同一型号可以分布在多个库位。", `
-      <div class="grid cards">
-        ${[["在库", sum.onHand], ["可用", sum.available], ["锁定", sum.locked], ["冻结", sum.frozen], ["待检", sum.qc], ["待上架", sum.pending], ["不良", sum.defective]].map(([k, v]) => `<div class="card"><div class="k">${k}</div><div class="v">${v}</div></div>`).join("")}
+      <div class="grid kpis">
+        ${[["在库", sum.onHand], ["可用", sum.available], ["锁定", sum.locked], ["冻结", sum.frozen], ["待检", sum.qc], ["待上架", sum.pending]].map(([k, v]) => `<div class="kpi"><div class="k">${k}</div><div class="v">${v}</div></div>`).join("")}
       </div>
-      <div class="toolbar" style="margin-top:12px">
-        <input id="invQ" placeholder="型号 / 库位 / 批次" value="${esc(q)}" />
-        <select id="invStatus"><option value="">全部状态</option>${Object.entries(WMS.STATUS).map(([k, v]) => `<option value="${k}" ${status === k ? "selected" : ""}>${v}</option>`).join("")}</select>
-        <button class="btn secondary" id="invSearch">筛选</button>
+      <div class="list-card" style="margin-top:12px">
+        <div class="filters">
+          <input id="invQ" placeholder="型号 / 库位 / 批次" value="${esc(q)}" />
+          <select id="invStatus"><option value="">全部状态</option>${Object.entries(WMS.STATUS).map(([k, v]) => `<option value="${k}" ${status === k ? "selected" : ""}>${v}</option>`).join("")}</select>
+          <button class="btn" id="invSearch">查询</button>
+        </div>
+        <div class="table-wrap"><table><thead><tr>${["型号", "库位", "库区", "批次", "状态", "数量"].map((h) => `<th>${h}</th>`).join("")}</tr></thead><tbody>${rows.join("") || `<tr><td colspan="6" class="muted">没有记录</td></tr>`}</tbody></table></div>
       </div>
-      ${table(["型号", "库位", "库区", "批次", "状态", "数量"], rows)}
     `);
   }
 
@@ -266,7 +326,7 @@
   function adjust() {
     const rows = state.adjustments.map((a) => `<tr><td>${esc(a.id)}</td><td>${esc(a.sku)}</td><td>${esc(a.cell)}</td><td>${esc(a.batch)}</td><td>${a.qty}</td><td>${esc(a.reason)}</td><td>${statusTag(a.status)}</td><td>${a.status === "待审批" ? `<button class="btn" data-adj-ok="${a.id}">通过</button> <button class="btn secondary" data-adj-no="${a.id}">驳回</button>` : ""}</td></tr>`);
     return layout("库存调整", "库存不能直接删除。调整单提交后，需切换到主管账号审批才会改库存。", `
-      <div class="form-grid card">
+      <div class="form-grid panel">
         <label>型号<input id="adjSku" value="CS-18650-3000" /></label>
         <label>库位<input id="adjCell" value="WH755-01-A1" /></label>
         <label>批次<input id="adjBatch" value="HL-20261201-001" /></label>
@@ -290,8 +350,8 @@
     const later = ["WMS-0102 历史迁移","WMS-0103 打印客户端","WMS-0104 PDA","WMS-070x 贴标与 DPP","WMS-080x 三条出库线","WMS-090x 调拨在途","WMS-100x 不良与退货","WMS-110x 出库 DG 拦截","WMS-120x DPP 拦截与补码","WMS-140x 外部接口","P1：冻结、移库、安全库存、箱库存、退货入库、报表、多语言"];
     return layout("阶段范围", "P0 和 P1 按阶段做。这一页标明第一阶段已经能操作的部分。", `
       <div class="split">
-        <div class="card"><h2>第一阶段已接入</h2><p>${phase1.map(esc).join("、")}</p><p class="muted">这些功能以示例数据和本机状态运行，用来确认流程和库存口径。</p></div>
-        <div class="card"><h2>后续阶段</h2><p>${later.map(esc).join("、")}</p></div>
+        <div class="panel"><h2>第一阶段已接入</h2><p>${phase1.map(esc).join("、")}</p><p class="muted">这些功能以示例数据和本机状态运行，用来确认流程和库存口径。</p></div>
+        <div class="panel"><h2>后续阶段</h2><p>${later.map(esc).join("、")}</p></div>
       </div>
       <div class="note" style="margin-top:12px">还需要业务确认的事项：波兰仓正式编码；产品尺寸以 ERP 还是仓内实测为准；新品差异阈值用 3% 还是 5%；ERP、OPS、PMC、TMS、DPP 目前没有可调用接口，所以单据先按示例下发。</div>
     `);
@@ -322,6 +382,25 @@
     $("#wh").onchange = (e) => { state.currentWh = e.target.value; saveAndRender(); };
     $("#user").onchange = (e) => { state.currentUserId = e.target.value; saveAndRender(); };
     $("#reset").onclick = () => { state = WMS.reset(); flash = { text: "已恢复示例数据" }; render(); };
+    const menuBtn = $("#menuBtn");
+    if (menuBtn) menuBtn.onclick = () => { navOpen = !navOpen; render(); };
+    document.querySelectorAll("[data-group]").forEach((btn) => {
+      btn.onclick = () => {
+        if (openGroups.has(btn.dataset.group)) openGroups.delete(btn.dataset.group);
+        else openGroups.add(btn.dataset.group);
+        render();
+      };
+    });
+    const pageSearch = $("#pageSearch");
+    if (pageSearch) {
+      pageSearch.oninput = () => { searchText = pageSearch.value; render(); const again = $("#pageSearch"); if (again) { again.focus(); again.setSelectionRange(again.value.length, again.value.length); } };
+    }
+    document.querySelectorAll("[data-go]").forEach((btn) => {
+      btn.onclick = () => { searchText = ""; location.hash = btn.dataset.go; };
+    });
+    document.querySelectorAll("[data-asn-tab]").forEach((btn) => {
+      btn.onclick = () => { asnTab = btn.dataset.asnTab; render(); };
+    });
     const printLoc = $("#printLoc");
     if (printLoc) printLoc.onclick = () => window.print();
     const recommend = $("#recommend");
@@ -377,7 +456,7 @@
     bind();
   }
 
-  window.addEventListener("hashchange", () => { flash = null; render(); });
+  window.addEventListener("hashchange", () => { flash = null; navOpen = false; searchText = ""; render(); });
   if (!location.hash) location.hash = "#/home";
   render();
 })();
