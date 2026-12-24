@@ -362,7 +362,7 @@
 
   function coverage() {
     return layout("功能清单", "按 CS-WMS 功能需求清单列出全部功能。页面使用示例数据，外部系统以示例报文代替。", `
-      ${table(["编号", "模块", "功能", "优先级", "版本"], (window.WMS_FEATURES || []).map((f) => `<tr><td>${esc(f.id)}</td><td>${esc(f.module)}</td><td><a class="linkish" href="#/f/${esc(f.id)}">${esc(f.name)}</a></td><td>${esc(f.priority)}</td><td>${esc(f.version)}</td></tr>`))}
+      ${table(["编号", "模块", "功能", "优先级", "版本"], (window.WMS_FEATURES || []).map((f) => `<tr><td>${esc(f.id)}</td><td>${esc(f.module)}</td><td>${f.id === "WMS-0308" ? esc(f.name) : `<a class="linkish" href="#/f/${esc(f.id)}">${esc(f.name)}</a>`}</td><td>${esc(f.priority)}</td><td>${esc(f.version)}</td></tr>`))}
       <div class="note" style="margin-top:12px">还需要业务确认的事项：波兰仓正式编码；产品尺寸以 ERP 还是仓内实测为准。新品差异按清单使用 5%。ERP、OPS、PMC、TMS、DPP 目前没有可调用接口。</div>
     `);
   }
@@ -374,7 +374,6 @@
     "#/products": products,
     "#/dg": dgPage,
     "#/oem": () => simpleTable("客户标规则", "客户标与型号多对多。这里先维护示例规则。", ["客户", "型号", "标签模板", "条码", "允许 CS 品牌露出"], state.oemRules.map((r) => `<tr><td>${esc(r.customer)}</td><td>${esc(r.sku)}</td><td>${esc(r.template)}</td><td>${esc(r.barcode)}</td><td>${r.showCs ? "是" : "否"}</td></tr>`)),
-    "#/barcodes": () => simpleTable("条码规则", "批次、库位、箱号和 DPP 码的编码规则。", ["类型", "规则", "示例"], state.barcodeRules.map((r) => `<tr><td>${esc(r.kind)}</td><td>${esc(r.pattern)}</td><td>${esc(r.example)}</td></tr>`)),
     "#/materials": materials,
     "#/schemes": schemes,
     "#/scan": scanPage,
@@ -467,14 +466,14 @@
 
   function render() {
     const hash = location.hash || "#/home";
-    const page = pages[hash] || (window.WMS_PAGES && window.WMS_PAGES[hash]) || home;
+    const page = (hash === "#/barcodes" || hash === "#/f/WMS-0308") ? home : (pages[hash] || (window.WMS_PAGES && window.WMS_PAGES[hash]) || home);
     document.getElementById("app").innerHTML = page();
     bind();
   }
 
   window.WMS_LEGACY = {
     "#/home": home, "#/warehouses": warehouses, "#/locations": locations, "#/products": products,
-    "#/dg": dgPage, "#/oem": pages["#/oem"], "#/barcodes": pages["#/barcodes"],
+    "#/dg": dgPage, "#/oem": pages["#/oem"],
     "#/materials": materials, "#/schemes": schemes, "#/scan": scanPage, "#/asn": asnPage,
     "#/inbound": inbound, "#/opening": opening, "#/inventory": inventory, "#/ledger": ledger,
     "#/adjust": adjust, "#/audit": auditPage

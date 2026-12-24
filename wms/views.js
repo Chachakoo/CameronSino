@@ -2,7 +2,7 @@
   const legacy = {
     "WMS-0106": "#/audit", "WMS-0201": "#/home",
     "WMS-0301": "#/warehouses", "WMS-0302": "#/locations", "WMS-0303": "#/locations",
-    "WMS-0304": "#/products", "WMS-0306": "#/oem", "WMS-0308": "#/barcodes", "WMS-0309": "#/dg",
+    "WMS-0304": "#/products", "WMS-0306": "#/oem", "WMS-0309": "#/dg",
     "WMS-0401": "#/materials", "WMS-0402": "#/schemes", "WMS-0403": "#/schemes", "WMS-0405": "#/scan",
     "WMS-0501": "#/asn", "WMS-0502": "#/asn", "WMS-0503": "#/asn", "WMS-0504": "#/asn", "WMS-0505": "#/asn",
     "WMS-0506": "#/inbound", "WMS-0509": "#/opening",
@@ -22,7 +22,7 @@
     ["系统集成", ["WMS-1401", "WMS-1402", "WMS-1403", "WMS-1404", "WMS-1405", "WMS-1406"]],
     ["技术底座", ["WMS-0101", "WMS-0102", "WMS-0103", "WMS-0104", "WMS-0105", "WMS-0106", "WMS-0107"]],
     ["包装匹配", ["WMS-0401", "WMS-0402", "WMS-0403", "WMS-0404", "WMS-0405", "WMS-0406", "WMS-0407", "WMS-0408"]],
-    ["基础资料", ["WMS-0301", "WMS-0302", "WMS-0303", "WMS-0304", "WMS-0305", "WMS-0306", "WMS-0307", "WMS-0308", "WMS-0309", "WMS-0310"]]
+    ["基础资料", ["WMS-0301", "WMS-0302", "WMS-0303", "WMS-0304", "WMS-0305", "WMS-0306", "WMS-0307", "WMS-0309", "WMS-0310"]]
   ];
   const menuNames = {
     "WMS-0301": "仓库",
@@ -162,6 +162,7 @@
 
   const pages = {};
   WMS_FEATURES.forEach((f) => {
+    if (f.id === "WMS-0308") return;
     pages["#/f/" + f.id] = () => renderFeature(f.id);
   });
 
