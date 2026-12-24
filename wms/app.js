@@ -17,6 +17,7 @@
   let invFocus = "";
   let locKindQ = "";
   let locUsageQ = "";
+  let whEdit = null;
 
   const $ = (sel, root) => (root || document).querySelector(sel);
   function esc(v) {
@@ -192,7 +193,7 @@
 
   function masterPage() {
     const hash = location.hash || "";
-    const title = hash.includes("WMS-0302") ? "库区" : hash.includes("WMS-0303") || hash === "#/locations" ? "库位" : "仓库";
+    const title = hash.includes("WMS-0303") || hash === "#/locations" ? "库位" : "库区";
     if (!masterWh || !state.warehouses.some((w) => w.code === masterWh)) masterWh = state.currentWh;
     const zones = state.zones.filter((z) => z.wh === masterWh);
     if (!masterZone || !zones.some((z) => z.code === masterZone)) masterZone = zones[0] ? zones[0].code : "";
@@ -239,7 +240,76 @@
     `);
   }
 
-  function warehouses() { return masterPage(); }
+  function warehouseTypes() { return ["成品", "物料", "贴纸", "增料"]; }
+
+  function seedWarehouseLayout(code) {
+    const zoneTypes = [
+      ["RCV", "收货暂存区"], ["IQC", "IQC待检区"], ["STO", "存储区"], ["PCK", "拣货区"],
+      ["LBL", "PMC贴标区"], ["PKG", "包装区"], ["SHP", "发货暂存区"], ["NG", "不良品区"],
+      ["DG", "危险品隔离区"], ["RTN", "退货区"]
+    ];
+    zoneTypes.forEach(([type, name]) => {
+      const zone = code + "-" + type;
+      if (!state.zones.some((z) => z.code === zone)) state.zones.push({ code: zone, wh: code, type, name });
+      if (type === "STO" || type === "PCK") {
+        ["01-A1", "01-A2", "160-F2"].forEach((cell, i) => {
+          const locCode = code + "-" + cell;
+          if (!state.locations.some((l) => l.code === locCode)) {
+            state.locations.push({
+              code: locCode, wh: code, zone, shelf: cell.split("-")[0], level: cell.split("-")[1][0], bin: cell.split("-")[1][1],
+              type: type === "PCK" ? "散件位" : "整箱位", capacity: 20, pickSeq: i + 1
+            });
+          }
+        });
+      } else {
+        const locCode = code + "-" + type + "-01";
+        if (!state.locations.some((l) => l.code === locCode)) {
+          state.locations.push({ code: locCode, wh: code, zone, shelf: type, level: "0", bin: "1", type: "暂存位", capacity: 200, pickSeq: 90 });
+        }
+      }
+    });
+  }
+
+  function warehouses() {
+    const editing = whEdit ? state.warehouses.find((w) => w.code === whEdit) : null;
+    const formWh = whEdit === "new" ? { code: "", name: "", type: "成品", country: "CN", tz: "Asia/Shanghai", eu: false, pmc: false, address: "", contact: "" } : editing;
+    const rows = state.warehouses.map((w) => `<tr>
+      <td>${esc(w.code)}</td>
+      <td><button type="button" class="linkish" data-wh-edit="${esc(w.code)}">${esc(w.name)}</button></td>
+      <td>${esc(w.type || "成品")}</td>
+      <td>${esc(w.country)}</td>
+      <td>${esc(w.tz)}</td>
+      <td>${w.eu ? "是" : "否"}</td>
+      <td>${w.pmc ? "是" : "否"}</td>
+      <td>${esc(w.address || "")}</td>
+      <td>${esc(w.contact || "")}</td>
+      <td class="ops"><button type="button" class="linkish" data-wh-edit="${esc(w.code)}">编辑</button>
+      <button type="button" class="linkish bad" data-wh-del="${esc(w.code)}">删除</button></td>
+    </tr>`);
+    const form = formWh ? `<div class="panel section">
+      <h2>${whEdit === "new" ? "新增仓库" : "编辑仓库"}</h2>
+      <div class="form-grid">
+        <label>仓库编码<input id="whCode" value="${esc(formWh.code)}" ${whEdit === "new" ? "" : "readonly"} /></label>
+        <label>名称<input id="whName" value="${esc(formWh.name)}" /></label>
+        <label>类型<select id="whType">${warehouseTypes().map((v) => `<option ${formWh.type === v ? "selected" : ""}>${v}</option>`).join("")}</select></label>
+        <label>国家<input id="whCountry" value="${esc(formWh.country)}" /></label>
+        <label>时区<input id="whTz" value="${esc(formWh.tz)}" /></label>
+        <label>是否EU<select id="whEu"><option value="否" ${formWh.eu ? "" : "selected"}>否</option><option value="是" ${formWh.eu ? "selected" : ""}>是</option></select></label>
+        <label>可贴标<select id="whPmc"><option value="否" ${formWh.pmc ? "" : "selected"}>否</option><option value="是" ${formWh.pmc ? "selected" : ""}>是</option></select></label>
+        <label>地址<input id="whAddress" value="${esc(formWh.address || "")}" /></label>
+        <label>联系人<input id="whContact" value="${esc(formWh.contact || "")}" /></label>
+      </div>
+      <div class="toolbar" style="margin-top:12px"><button class="btn" id="whSave">保存</button><button class="btn secondary" id="whCancel">取消</button></div>
+    </div>` : "";
+    return layout("仓库", "维护仓库编码、名称、类型、国家、时区、是否EU、可贴标、地址和联系人。示例数据，不连接生产系统。", `
+      <div class="list-card">
+        <div class="toolbar"><button class="btn" id="whNew">新增</button><span class="muted">共 ${state.warehouses.length} 条</span></div>
+        <div class="table-wrap"><table><thead><tr>${["仓库编码", "名称", "类型", "国家", "时区", "是否EU", "可贴标", "地址", "联系人", "操作"].map((h) => `<th>${h}</th>`).join("")}</tr></thead><tbody>${rows.join("")}</tbody></table></div>
+      </div>
+      ${form}
+    `);
+  }
+
   function locations() { return masterPage(); }
 
   function products() {
@@ -442,7 +512,7 @@
   function bind() {
     $("#wh").onchange = (e) => { state.currentWh = e.target.value; saveAndRender(); };
     $("#user").onchange = (e) => { state.currentUserId = e.target.value; saveAndRender(); };
-    $("#reset").onclick = () => { state = WMS.reset(); flash = { text: "已恢复示例数据" }; render(); };
+    $("#reset").onclick = () => { state = WMS.reset(); whEdit = null; flash = { text: "已恢复示例数据" }; render(); };
     const menuBtn = $("#menuBtn");
     if (menuBtn) menuBtn.onclick = () => { navOpen = !navOpen; render(); };
     document.querySelectorAll("[data-group]").forEach((btn) => {
@@ -464,6 +534,55 @@
     });
     const printLoc = $("#printLoc");
     if (printLoc) printLoc.onclick = () => window.print();
+    const whNew = $("#whNew");
+    if (whNew) whNew.onclick = () => { whEdit = "new"; render(); };
+    document.querySelectorAll("[data-wh-edit]").forEach((btn) => {
+      btn.onclick = () => { whEdit = btn.dataset.whEdit; render(); };
+    });
+    const whCancel = $("#whCancel");
+    if (whCancel) whCancel.onclick = () => { whEdit = null; render(); };
+    const whSave = $("#whSave");
+    if (whSave) whSave.onclick = () => run(() => {
+      const code = $("#whCode").value.trim();
+      const name = $("#whName").value.trim();
+      if (!code || !name) throw new Error("请填写仓库编码和名称");
+      const patch = {
+        name,
+        type: $("#whType").value,
+        country: $("#whCountry").value.trim(),
+        tz: $("#whTz").value.trim(),
+        eu: $("#whEu").value === "是",
+        pmc: $("#whPmc").value === "是",
+        address: $("#whAddress").value.trim(),
+        contact: $("#whContact").value.trim()
+      };
+      if (whEdit === "new") {
+        if (state.warehouses.some((w) => w.code === code)) throw new Error("仓库编码已存在");
+        state.warehouses.push({ code, ...patch, modules: patch.type });
+        seedWarehouseLayout(code);
+        WMS.audit(state, "新增仓库", code, "", name);
+      } else {
+        const wh = state.warehouses.find((w) => w.code === whEdit);
+        if (!wh) throw new Error("仓库不存在");
+        Object.assign(wh, patch);
+        WMS.audit(state, "编辑仓库", wh.code, "", name);
+      }
+      whEdit = null;
+    }, "仓库已保存");
+    document.querySelectorAll("[data-wh-del]").forEach((btn) => {
+      btn.onclick = () => run(() => {
+        const code = btn.dataset.whDel;
+        if (state.warehouses.length <= 1) throw new Error("至少保留一个仓库");
+        if (state.inventory.some((r) => r.wh === code && r.qty > 0)) throw new Error("仓库还有库存，不能删除");
+        state.warehouses = state.warehouses.filter((w) => w.code !== code);
+        state.zones = state.zones.filter((z) => z.wh !== code);
+        state.locations = state.locations.filter((l) => l.wh !== code);
+        if (state.currentWh === code) state.currentWh = state.warehouses[0].code;
+        if (masterWh === code) masterWh = "";
+        if (whEdit === code) whEdit = null;
+        WMS.audit(state, "删除仓库", code, "", "已删除");
+      }, "仓库已删除");
+    });
     document.querySelectorAll("[data-pick-wh]").forEach((btn) => {
       btn.onclick = () => { masterWh = btn.dataset.pickWh; masterZone = ""; locCodeQ = ""; locKindQ = ""; locUsageQ = ""; render(); };
     });
@@ -594,7 +713,7 @@
     "#/adjust": adjust, "#/audit": auditPage
   };
   window.WMS_UI = { layout, table, esc, statusTag, state: () => state };
-  window.addEventListener("hashchange", () => { flash = null; navOpen = false; searchText = ""; render(); });
+  window.addEventListener("hashchange", () => { flash = null; navOpen = false; searchText = ""; whEdit = null; render(); });
   if (!location.hash) location.hash = "#/home";
   render();
 })();

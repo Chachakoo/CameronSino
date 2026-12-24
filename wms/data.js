@@ -1,13 +1,13 @@
 window.WMS_SEED = function seed() {
   const warehouses = [
-    { code: "WH755", name: "深圳1仓", country: "CN", tz: "Asia/Shanghai", eu: false, pmc: true, address: "深圳市宝安区观澜鸿信工业区3栋4楼", modules: "收货/IQC/贴标/出库" },
-    { code: "WH756", name: "深圳2仓", country: "CN", tz: "Asia/Shanghai", eu: false, pmc: false, address: "深圳", modules: "存储/出库" },
-    { code: "WH755M", name: "深圳物料仓", country: "CN", tz: "Asia/Shanghai", eu: false, pmc: false, address: "深圳", modules: "包材" },
-    { code: "WH755T", name: "深圳贴纸仓", country: "CN", tz: "Asia/Shanghai", eu: false, pmc: false, address: "深圳", modules: "标签" },
-    { code: "WH852", name: "香港仓", country: "HK", tz: "Asia/Hong_Kong", eu: false, pmc: false, address: "香港", modules: "存储/出库" },
-    { code: "WH-PL", name: "波兰仓", country: "PL", tz: "Europe/Warsaw", eu: true, pmc: false, address: "待确认", modules: "存储/出库", provisionalCode: true },
-    { code: "WH049", name: "德国仓", country: "DE", tz: "Europe/Berlin", eu: true, pmc: false, address: "德国", modules: "存储/出库" },
-    { code: "WH001", name: "美国仓", country: "US", tz: "America/Los_Angeles", eu: false, pmc: false, address: "美国", modules: "存储/出库" }
+    { code: "WH755", name: "深圳1仓", type: "成品", country: "CN", tz: "Asia/Shanghai", eu: false, pmc: true, address: "深圳市宝安区观澜鸿信工业区3栋4楼", contact: "郑主管", modules: "收货/IQC/贴标/出库" },
+    { code: "WH756", name: "深圳2仓", type: "成品", country: "CN", tz: "Asia/Shanghai", eu: false, pmc: false, address: "深圳", contact: "林薇", modules: "存储/出库" },
+    { code: "WH755M", name: "深圳物料仓", type: "物料", country: "CN", tz: "Asia/Shanghai", eu: false, pmc: false, address: "深圳", contact: "陈伟", modules: "包材" },
+    { code: "WH755T", name: "深圳贴纸仓", type: "贴纸", country: "CN", tz: "Asia/Shanghai", eu: false, pmc: false, address: "深圳", contact: "李强", modules: "标签" },
+    { code: "WH852", name: "香港仓", type: "成品", country: "HK", tz: "Asia/Hong_Kong", eu: false, pmc: false, address: "香港", contact: "王芳", modules: "存储/出库" },
+    { code: "WH-PL", name: "波兰仓", type: "成品", country: "PL", tz: "Europe/Warsaw", eu: true, pmc: false, address: "待确认", contact: "待确认", modules: "存储/出库", provisionalCode: true },
+    { code: "WH049", name: "德国仓", type: "成品", country: "DE", tz: "Europe/Berlin", eu: true, pmc: false, address: "德国", contact: "张敏", modules: "存储/出库" },
+    { code: "WH001", name: "美国仓", type: "成品", country: "US", tz: "America/Los_Angeles", eu: false, pmc: false, address: "美国", contact: "Anna K.", modules: "存储/出库" }
   ];
   const zoneTypes = [
     ["RCV", "收货暂存区"], ["IQC", "IQC待检区"], ["STO", "存储区"], ["PCK", "拣货区"],

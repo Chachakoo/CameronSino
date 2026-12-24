@@ -23,6 +23,11 @@
     if (!state) return window.WMS_SEED();
     const fresh = window.WMS_SEED();
     Object.keys(fresh).forEach((key) => { if (state[key] == null) state[key] = fresh[key]; });
+    (state.warehouses || []).forEach((w) => {
+      const seedWh = fresh.warehouses.find((item) => item.code === w.code);
+      if (!w.type) w.type = seedWh ? seedWh.type : "成品";
+      if (!w.contact) w.contact = seedWh ? seedWh.contact : "";
+    });
     return state;
   }
   function save(state) { localStorage.setItem(KEY, JSON.stringify(state)); }
