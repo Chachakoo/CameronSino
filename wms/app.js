@@ -1,12 +1,8 @@
 (function () {
-  const routes = [
-    ["工作台", [["#/home", "作业看板"], ["#/coverage", "阶段范围"]]],
-    ["入库", [["#/asn", "到货预约"], ["#/inbound", "入库单"], ["#/opening", "期初导入"]]],
-    ["库存", [["#/inventory", "多维库存"], ["#/ledger", "库存流水"], ["#/adjust", "库存调整"]]],
-    ["审计", [["#/audit", "操作日志"]]],
-    ["包装匹配", [["#/materials", "包材库"], ["#/schemes", "包装方案"], ["#/scan", "扫码查包装"]]],
-    ["基础数据", [["#/warehouses", "仓库"], ["#/locations", "库区库位"], ["#/products", "产品档案"], ["#/dg", "DG属性"], ["#/oem", "客户标规则"], ["#/barcodes", "条码规则"]]]
-  ];
+  const routes = (window.WMS_ROUTES || []).map(([name, items]) => {
+    if (name === "工作台") return [name, items.concat([["#/coverage", "功能清单"]])];
+    return [name, items];
+  });
 
   let state = WMS.load();
   let flash = null;
@@ -35,9 +31,24 @@
     const map = { available: "ok", locked: "info", frozen: "warn", qc_hold: "warn", pending_putaway: "warn", defective: "bad", in_transit: "info" };
     return tag(WMS.STATUS[status] || status, map[status] || "");
   }
+  function navMatch(hash, href) {
+    if (hash === href) return true;
+    const legacy = window.WMS_LEGACY_HASH || {};
+    const id = href.indexOf("#/f/") === 0 ? href.slice(4) : "";
+    return !!(id && legacy[id] === hash);
+  }
   function groupOf(hash) {
-    const found = routes.find(([, items]) => items.some(([href]) => href === hash));
+    const found = routes.find(([, items]) => items.some(([href]) => navMatch(hash, href)));
     return found ? found[0] : "工作台";
+  }
+  const GROUP_I18N = {
+    en: { 工作台: "Workbench", 入库: "Inbound", 库存: "Inventory", 贴标协同: "Labeling", 出库: "Outbound", 调拨头程: "Transfer", 异常售后: "Exceptions", DG合规: "DG", DPP: "DPP", 报表: "Reports", 系统集成: "Integration", 技术底座: "Platform", 包装匹配: "Packaging", 基础资料: "Master data" },
+    de: { 工作台: "Arbeitsplatz", 入库: "Wareneingang", 库存: "Bestand", 贴标协同: "Etikettierung", 出库: "Warenausgang", 调拨头程: "Umlagerung", 异常售后: "Ausnahmen", DG合规: "DG", DPP: "DPP", 报表: "Berichte", 系统集成: "Schnittstellen", 技术底座: "Plattform", 包装匹配: "Verpackung", 基础资料: "Stammdaten" },
+    pl: { 工作台: "Pulpit", 入库: "Przyjęcie", 库存: "Zapas", 贴标协同: "Etykiety", 出库: "Wydanie", 调拨头程: "Transfer", 异常售后: "Wyjątki", DG合规: "DG", DPP: "DPP", 报表: "Raporty", 系统集成: "Integracje", 技术底座: "Platforma", 包装匹配: "Pakowanie", 基础资料: "Dane podstawowe" }
+  };
+  function groupLabel(name) {
+    const pack = GROUP_I18N[state.lang];
+    return pack && pack[name] ? pack[name] : name;
   }
 
   function saveAndRender(message, isErr) {
@@ -66,9 +77,9 @@
     }
     const nav = routes.map(([group, items]) => `
       <div class="nav-group ${openGroups.has(group) ? "open" : ""}">
-        <button class="nav-l1" type="button" data-group="${esc(group)}" aria-expanded="${openGroups.has(group) ? "true" : "false"}"><span>${group}</span><span class="chev" aria-hidden="true"></span></button>
+        <button class="nav-l1" type="button" data-group="${esc(group)}" aria-expanded="${openGroups.has(group) ? "true" : "false"}"><span>${esc(groupLabel(group))}</span><span class="chev" aria-hidden="true"></span></button>
         <div class="nav-children">
-          ${items.map(([href, label]) => `<a href="${href}" class="nav-l3 ${hash === href ? "active" : ""}">${label}</a>`).join("")}
+          ${items.map(([href, label]) => `<a href="${href}" class="nav-l3 ${navMatch(hash, href) ? "active" : ""}">${label}</a>`).join("")}
         </div>
       </div>`).join("");
     const hits = searchText.trim() ? routes.flatMap(([group, items]) => items.filter(([, label]) => label.includes(searchText.trim()) || group.includes(searchText.trim())).map(([href, label]) => [href, label, group])) : [];
@@ -77,7 +88,7 @@
         <button class="icon-btn" id="menuBtn" type="button" aria-label="打开菜单">☰</button>
         <a class="brand" href="#/home">
           <span class="brand-mark">CS</span>
-          <span class="brand-text">仓库管理 WMS<small>示例作业台 · 第一阶段</small></span>
+          <span class="brand-text">仓库管理 WMS<small>示例作业台</small></span>
         </a>
         <div class="top-search">
           <input id="pageSearch" placeholder="搜索页面" value="${esc(searchText)}" />
@@ -100,7 +111,7 @@
             <div>
               <h1>${esc(title)}</h1>
               <p class="lead">${lead}</p>
-              <div class="tags"><span class="tag ver">第一阶段</span><span class="tag">示例数据</span></div>
+              <div class="tags"><span class="tag ver">功能清单</span><span class="tag">示例数据</span></div>
             </div>
           </div>
           ${flash ? `<div class="flash ${flash.err ? "err" : ""}">${esc(flash.text)}</div>` : ""}
@@ -125,7 +136,7 @@
       ["可用库存", sum.available, "#/inventory"],
       ["待检 / 待上架", sum.qc + sum.pending, "#/inventory"]
     ];
-    return layout("作业看板", "按当前仓库查看今日待办。贴标、出库、调拨待办在后续阶段接入。", `
+    return layout("作业看板", "按当前仓库查看今日待办。贴标、出库和调拨从侧栏进入。", `
       <section class="hero">
         <div>
           <h1>${esc(whName(wh))} · 今日作业</h1>
@@ -151,12 +162,12 @@
         </div>
         <p class="muted">可用量只统计已上架且未锁定、未冻结的数量。收货后、上架前的数量不可用。</p>
       </section>
-      <div class="section-title">本阶段可操作</div>
+      <div class="section-title">常用作业</div>
       <div class="mod-grid">
-        <a class="mod-card" href="#/asn"><h3>到货预约</h3><p>签收、IQC、收货、上架</p></a>
-        <a class="mod-card" href="#/scan"><h3>扫码查包装</h3><p>已审核方案的三层包装和整箱尾箱</p></a>
-        <a class="mod-card" href="#/inventory"><h3>多维库存</h3><p>仓库、库位、批次、状态</p></a>
-        <a class="mod-card" href="#/adjust"><h3>库存调整</h3><p>主管审批后才改库存</p></a>
+        <a class="mod-card" href="#/f/WMS-0501"><h3>到货预约</h3><p>签收、IQC、收货、上架</p></a>
+        <a class="mod-card" href="#/f/WMS-0405"><h3>扫码查包装</h3><p>已审核方案的三层包装和整箱尾箱</p></a>
+        <a class="mod-card" href="#/f/WMS-0702"><h3>贴标领料</h3><p>工单领料、打印、绑码和入库</p></a>
+        <a class="mod-card" href="#/f/WMS-0810"><h3>出库复核</h3><p>B2B、B2D、FBA 与欧盟无码拦截</p></a>
       </div>`);
   }
 
@@ -283,7 +294,7 @@
 
   function inbound() {
     const rows = state.asns.map((a) => `<tr><td>${esc(a.id)}</td><td>采购到货</td><td>${esc(whName(a.wh))}</td><td>${esc(a.lines[0].sku)}</td><td>${a.lines[0].qty}</td><td>${statusTag(a.status)}</td><td>${esc(a.batch || "—")}</td><td>${esc(a.putawayCell || "—")}</td></tr>`);
-    return layout("入库单", "统一查看采购到货。调拨入库、退货入库和其他入库在后续阶段补上。", table(
+    return layout("入库单", "统一查看采购到货。销售退货和其他入库在入库分组里单独处理。", table(
       ["单号", "类型", "仓库", "型号", "数量", "状态", "批次", "上架库位"], rows
     ));
   }
@@ -350,14 +361,9 @@
   }
 
   function coverage() {
-    const phase1 = ["WMS-0101","WMS-0105","WMS-0106","WMS-0201","WMS-0301","WMS-0302","WMS-0303","WMS-0304","WMS-0306","WMS-0308","WMS-0309","WMS-0401","WMS-0402","WMS-0403","WMS-0405","WMS-0501","WMS-0502","WMS-0503","WMS-0504","WMS-0505","WMS-0506","WMS-0509","WMS-0601","WMS-0603","WMS-0608"];
-    const later = ["WMS-0102 历史迁移","WMS-0103 打印客户端","WMS-0104 PDA","WMS-070x 贴标与 DPP","WMS-080x 三条出库线","WMS-090x 调拨在途","WMS-100x 不良与退货","WMS-110x 出库 DG 拦截","WMS-120x DPP 拦截与补码","WMS-140x 外部接口","P1：冻结、移库、安全库存、箱库存、退货入库、报表、多语言"];
-    return layout("阶段范围", "P0 和 P1 按阶段做。这一页标明第一阶段已经能操作的部分。", `
-      <div class="split">
-        <div class="panel"><h2>第一阶段已接入</h2><p>${phase1.map(esc).join("、")}</p><p class="muted">这些功能以示例数据和本机状态运行，用来确认流程和库存口径。</p></div>
-        <div class="panel"><h2>后续阶段</h2><p>${later.map(esc).join("、")}</p></div>
-      </div>
-      <div class="note" style="margin-top:12px">还需要业务确认的事项：波兰仓正式编码；产品尺寸以 ERP 还是仓内实测为准；新品差异阈值用 3% 还是 5%；ERP、OPS、PMC、TMS、DPP 目前没有可调用接口，所以单据先按示例下发。</div>
+    return layout("功能清单", "按 CS-WMS 功能需求清单列出全部功能。页面使用示例数据，外部系统以示例报文代替。", `
+      ${table(["编号", "模块", "功能", "优先级", "版本"], (window.WMS_FEATURES || []).map((f) => `<tr><td>${esc(f.id)}</td><td>${esc(f.module)}</td><td><a class="linkish" href="#/f/${esc(f.id)}">${esc(f.name)}</a></td><td>${esc(f.priority)}</td><td>${esc(f.version)}</td></tr>`))}
+      <div class="note" style="margin-top:12px">还需要业务确认的事项：波兰仓正式编码；产品尺寸以 ERP 还是仓内实测为准。新品差异按清单使用 5%。ERP、OPS、PMC、TMS、DPP 目前没有可调用接口。</div>
     `);
   }
 
@@ -451,15 +457,29 @@
     document.querySelectorAll("[data-adj-no]").forEach((btn) => {
       btn.onclick = () => run(() => WMS.approveAdjust(state, btn.dataset.adjNo, false), "调整已驳回");
     });
+    if (window.WMS_BIND) window.WMS_BIND({
+      state: () => state,
+      run,
+      save: () => saveAndRender("已保存"),
+      fail: (message) => { flash = { text: message, err: true }; render(); }
+    });
   }
 
   function render() {
     const hash = location.hash || "#/home";
-    const page = pages[hash] || home;
+    const page = pages[hash] || (window.WMS_PAGES && window.WMS_PAGES[hash]) || home;
     document.getElementById("app").innerHTML = page();
     bind();
   }
 
+  window.WMS_LEGACY = {
+    "#/home": home, "#/warehouses": warehouses, "#/locations": locations, "#/products": products,
+    "#/dg": dgPage, "#/oem": pages["#/oem"], "#/barcodes": pages["#/barcodes"],
+    "#/materials": materials, "#/schemes": schemes, "#/scan": scanPage, "#/asn": asnPage,
+    "#/inbound": inbound, "#/opening": opening, "#/inventory": inventory, "#/ledger": ledger,
+    "#/adjust": adjust, "#/audit": auditPage
+  };
+  window.WMS_UI = { layout, table, esc, statusTag, state: () => state };
   window.addEventListener("hashchange", () => { flash = null; navOpen = false; searchText = ""; render(); });
   if (!location.hash) location.hash = "#/home";
   render();

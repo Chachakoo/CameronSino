@@ -1,5 +1,5 @@
 (function () {
-  const KEY = "cs-wms-phase1";
+  const KEY = "cs-wms-v2";
   const STATUS = {
     available: "可用",
     locked: "锁定",
@@ -15,11 +15,15 @@
   function user(state) { return state.users.find((u) => u.id === state.currentUserId); }
 
   function load() {
+    let state = null;
     try {
       const raw = localStorage.getItem(KEY);
-      if (raw) return JSON.parse(raw);
+      if (raw) state = JSON.parse(raw);
     } catch (e) {}
-    return window.WMS_SEED();
+    if (!state) return window.WMS_SEED();
+    const fresh = window.WMS_SEED();
+    Object.keys(fresh).forEach((key) => { if (state[key] == null) state[key] = fresh[key]; });
+    return state;
   }
   function save(state) { localStorage.setItem(KEY, JSON.stringify(state)); }
   function reset() { const state = window.WMS_SEED(); save(state); return state; }
@@ -269,6 +273,6 @@
   window.WMS = {
     STATUS, load, save, reset, user, signAsn, iqcAsn, receiveAsn, putawayAsn,
     importOpening, createAdjust, approveAdjust, recommendScheme, approveScheme,
-    schemeOf, cartonPlan, stockSummary, recommendCell
+    schemeOf, cartonPlan, stockSummary, recommendCell, addStock, removeStock, audit, now, loc
   };
 })();
