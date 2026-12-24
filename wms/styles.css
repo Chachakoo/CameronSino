@@ -296,6 +296,8 @@ h2 { margin: 0 0 12px; font-size: var(--text-lg); }
   border-bottom: 1px solid var(--divider);
 }
 .toolbar { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-lg); margin-bottom: 12px; }
+.toolbar.list-actions { justify-content: flex-end; }
+.toolbar.list-actions > .muted:first-child { margin-right: auto; }
 .panel .toolbar, .list-card .toolbar, .list-card .filters { border: 0; border-radius: 0; margin: 0; }
 input, select, textarea {
   border: 1px solid var(--line);

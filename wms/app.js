@@ -73,7 +73,7 @@
   }
   function dangerAction(label, key, attrs) {
     if (confirmKey === key) {
-      return `<button type="button" class="linkish bad" ${attrs}>确认${esc(label)}</button><button type="button" class="linkish" data-confirm-cancel>取消</button>`;
+      return `<button type="button" class="linkish bad" ${attrs}>确认</button><button type="button" class="linkish" data-confirm-cancel>取消</button>`;
     }
     return `<button type="button" class="linkish bad" data-ask-confirm="${esc(key)}">${esc(label)}</button>`;
   }
@@ -413,7 +413,7 @@
     return layout("仓库", "维护仓库编码、名称、类型、国家、时区、是否EU、可贴标、地址和联系人。示例数据，不连接生产系统。", `
       ${form}
       <div class="list-card">
-        <div class="toolbar"><button class="btn" id="whNew">新增</button><span class="muted">共 ${state.warehouses.length} 条</span></div>
+        <div class="toolbar list-actions"><span class="muted">共 ${state.warehouses.length} 条</span><button class="btn" id="whNew">新增</button></div>
         <div class="table-wrap"><table><thead><tr>${["仓库编码", "名称", "类型", "国家", "时区", "是否EU", "可贴标", "地址", "联系人", "操作"].map((h) => `<th>${h}</th>`).join("")}</tr></thead><tbody>${rows.join("") || emptyRow(10, "还没有仓库", "点击新增维护仓库资料。")}</tbody></table></div>
       </div>
     `);
