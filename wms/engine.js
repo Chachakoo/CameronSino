@@ -14,6 +14,47 @@
   function now() { return new Date().toISOString(); }
   function user(state) { return state.users.find((u) => u.id === state.currentUserId); }
 
+  function isPolandWarehouse(value) {
+    if (typeof value !== "string") return false;
+    return value === "WH-PL" || value.indexOf("WH-PL-") === 0 || value === "波兰仓" || value.indexOf("波兰仓") >= 0;
+  }
+  function dropPolandWarehouse(state) {
+    let changed = false;
+    const before = (state.warehouses || []).length;
+    state.warehouses = (state.warehouses || []).filter((w) => w && w.code !== "WH-PL" && w.name !== "波兰仓");
+    if (state.warehouses.length !== before) changed = true;
+    Object.keys(state).forEach((key) => {
+      if (!Array.isArray(state[key])) return;
+      const next = state[key].filter((row) => {
+        if (!row || typeof row !== "object") return true;
+        return !Object.keys(row).some((field) => isPolandWarehouse(row[field]));
+      });
+      if (next.length !== state[key].length) {
+        state[key] = next;
+        changed = true;
+      }
+    });
+    if (state.currentWh === "WH-PL" || !(state.warehouses || []).some((w) => w.code === state.currentWh)) {
+      state.currentWh = state.warehouses[0] ? state.warehouses[0].code : "WH755";
+      changed = true;
+    }
+    if (state.migration && Array.isArray(state.migration.rows)) {
+      state.migration.rows.forEach((row) => {
+        if (row.item === "仓库" && (row.next === 8 || (row.note && row.note.indexOf("波兰仓") >= 0))) {
+          row.next = 7;
+          row.note = "按当前示例维护 7 个仓库";
+          changed = true;
+        }
+      });
+    }
+    (state.ifaceLogs || []).forEach((row) => {
+      if (row && typeof row.payload === "string" && row.payload.indexOf("波兰/德国仓") >= 0) {
+        row.payload = row.payload.replace("波兰/德国仓", "德国仓");
+        changed = true;
+      }
+    });
+    return changed;
+  }
   function load() {
     let state = null;
     try {
@@ -28,6 +69,7 @@
       if (!w.type) w.type = seedWh ? seedWh.type : "成品";
       if (!w.contact) w.contact = seedWh ? seedWh.contact : "";
     });
+    if (dropPolandWarehouse(state)) save(state);
     return state;
   }
   function save(state) { localStorage.setItem(KEY, JSON.stringify(state)); }

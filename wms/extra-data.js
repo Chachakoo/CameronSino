@@ -82,10 +82,10 @@
     state.ifaceLogs = [
       { time: "2026-12-23T01:10:00Z", system: "ERP", direction: "下发", doc: "PO-261223-18", status: "示例成功", payload: "采购单审核后生成 ASN-20261223-01" },
       { time: "2026-12-23T01:20:00Z", system: "PMC", direction: "下发", doc: "MOCN-261223-01", status: "示例成功", payload: "贴标工单 24 块" },
-      { time: "2026-12-23T01:30:00Z", system: "DPP", direction: "下发", doc: "码段 CS18650-000101", status: "示例成功", payload: "波兰/德国仓存量补码示例" }
+      { time: "2026-12-23T01:30:00Z", system: "DPP", direction: "下发", doc: "码段 CS18650-000101", status: "示例成功", payload: "德国仓存量补码示例" }
     ];
     state.migration = { status: "待对账", rows: [
-      { item: "仓库", old: 7, next: 8, note: "新增波兰仓，编码暂用 WH-PL" },
+      { item: "仓库", old: 7, next: 7, note: "按当前示例维护 7 个仓库" },
       { item: "库存行", old: 18264, next: 18264, note: "示例对账，未连接生产库" },
       { item: "产品型号", old: 20000, next: 20000, note: "示例对账" }
     ]};

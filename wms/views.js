@@ -220,7 +220,7 @@
     if (id === "WMS-1102") return head(id, `<div class="toolbar list-actions">${btn("预览 DG 标签", "print", `data-type="DG标签"`)}</div><div class="panel" id="printBox">${ui().emptyHtml("还没有 DG 标签预览", "点击预览后生成标签和文件包清单。")}</div>${ui().table(["型号", "UN", "Section", "标签", "文件包"], state.dg.map((d) => `<tr><td>${d.sku}</td><td>${d.un || "—"}</td><td>${d.section || "—"}</td><td>${d.label}</td><td>${d.un ? "MSDS / UN38.3 摘要" : "无"}</td></tr>`))}`);
     if (id === "WMS-1103") return head(id, `<div class="panel"><p>破损、漏液、起鼓电池进入危险品隔离区。IQC 整批不良会把库存记到不良状态。</p><p>当前不良数量：${WMS.stockSummary(state, state.currentWh).defective}</p><p>隔离库位：${state.currentWh}-DG-01。示例限额：同一库位不超过 200 块。</p></div>`);
     if (id === "WMS-1201" || id === "WMS-1203" || id === "WMS-1204") return head(id, ui().table(["DPP码", "型号", "批次", "仓库", "状态", "单据"], state.dppCodes.map((c) => `<tr><td>${c.code}</td><td>${c.sku}</td><td>${c.batch}</td><td>${c.wh}</td><td>${c.status}</td><td>${c.order || "—"}</td></tr>`)));
-    if (id === "WMS-1202") return head(id, `<div class="note">波兰仓、德国仓，或目的国为欧盟的订单，复核时必须扫到已绑定 DPP 码。可到出库页用 B2D-3973454 验证：不填码会拦截，填 CS18650-000103 可通过。</div><a class="btn" href="#/f/WMS-0810">去出库复核</a>`);
+    if (id === "WMS-1202") return head(id, `<div class="note">德国仓出库，或目的国为欧盟的订单，复核时必须扫到已绑定 DPP 码。可到出库页用 B2D-3973454 验证：不填码会拦截，填 CS18650-000103 可通过。</div><a class="btn" href="#/f/WMS-0810">去出库复核</a>`);
     if (id === "WMS-1205") return head(id, `<div class="toolbar"><input id="rpSku" value="CS-18650-3000" /><input id="rpQty" value="2" /><button type="button" class="btn" data-op="replenish">生成补码并绑定</button></div><p>当前仓：${state.currentWh}。补码写入码池，状态为已绑定。</p>`);
     if (id.startsWith("WMS-13")) return reportPage(id);
     if (id.startsWith("WMS-14")) return ifacePage(id);

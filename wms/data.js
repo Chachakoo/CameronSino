@@ -5,7 +5,6 @@ window.WMS_SEED = function seed() {
     { code: "WH755M", name: "深圳物料仓", type: "物料", country: "CN", tz: "Asia/Shanghai", eu: false, pmc: false, address: "深圳", contact: "陈伟", modules: "包材" },
     { code: "WH755T", name: "深圳贴纸仓", type: "贴纸", country: "CN", tz: "Asia/Shanghai", eu: false, pmc: false, address: "深圳", contact: "李强", modules: "标签" },
     { code: "WH852", name: "香港仓", type: "成品", country: "HK", tz: "Asia/Hong_Kong", eu: false, pmc: false, address: "香港", contact: "王芳", modules: "存储/出库" },
-    { code: "WH-PL", name: "波兰仓", type: "成品", country: "PL", tz: "Europe/Warsaw", eu: true, pmc: false, address: "待确认", contact: "待确认", modules: "存储/出库", provisionalCode: true },
     { code: "WH049", name: "德国仓", type: "成品", country: "DE", tz: "Europe/Berlin", eu: true, pmc: false, address: "德国", contact: "张敏", modules: "存储/出库" },
     { code: "WH001", name: "美国仓", type: "成品", country: "US", tz: "America/Los_Angeles", eu: false, pmc: false, address: "美国", contact: "Anna K.", modules: "存储/出库" }
   ];

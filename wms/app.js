@@ -13,6 +13,8 @@
   let asnTab = "";
   let masterWh = "";
   let masterZone = "";
+  let masterLoc = "";
+  let openZones = {};
   let locCodeQ = "";
   let invFocus = "";
   let locKindQ = "";
@@ -212,7 +214,7 @@
         <nav class="sidebar ${navOpen ? "open" : ""}">
           <a class="nav-home" href="#/home">作业看板</a>
           ${nav}
-          <div class="side-foot">示例环境，不连接生产 ERP。波兰仓编码暂用 WH-PL。</div>
+          <div class="side-foot">示例环境，不连接生产 ERP。</div>
         </nav>
         <main class="main">
           <div class="crumb">仓储管理 / ${esc(groupOf(hash))} / <b>${esc(title)}</b></div>
@@ -254,7 +256,7 @@
       <section class="hero">
         <div>
           <h2>${esc(whName(wh))} · 今日作业</h2>
-          <p>示例账套，数据保存在本机浏览器。签收后进入待检，上架后才计入可用。波兰仓编码尚未定稿，暂用 WH-PL。</p>
+          <p>示例账套，数据保存在本机浏览器。签收后进入待检，上架后才计入可用。</p>
           <div class="btn-row">
             <a class="btn" href="#/asn">处理到货预约</a>
             <a class="btn secondary" href="#/scan">扫码查包装</a>
@@ -304,6 +306,8 @@
     if (!masterWh || !state.warehouses.some((w) => w.code === masterWh)) masterWh = state.currentWh;
     const zones = state.zones.filter((z) => z.wh === masterWh);
     if (!masterZone || !zones.some((z) => z.code === masterZone)) masterZone = zones[0] ? zones[0].code : "";
+    if (masterZone && openZones[masterZone] !== false) openZones[masterZone] = true;
+    if (masterLoc && !state.locations.some((l) => l.code === masterLoc && l.zone === masterZone)) masterLoc = "";
     const zone = zoneOf(masterZone);
     const locs = state.locations.filter((l) => l.wh === masterWh && (!masterZone || l.zone === masterZone)).filter((l) => {
       if (locCodeQ && !l.code.includes(locCodeQ)) return false;
@@ -312,13 +316,19 @@
       return true;
     });
     const whTabs = state.warehouses.map((w) => `<button type="button" class="tab ${w.code === masterWh ? "active" : ""}" role="tab" aria-selected="${w.code === masterWh ? "true" : "false"}" data-pick-wh="${esc(w.code)}">${esc(w.name)}${w.provisionalCode ? " · 暂定" : ""}</button>`).join("");
-    const zoneCards = zones.map((z) => {
-      const locCount = state.locations.filter((l) => l.zone === z.code).length;
-      return `<button type="button" class="master-card ${z.code === masterZone ? "active" : ""}" data-pick-zone="${esc(z.code)}">
-        <b>${esc(z.name)}</b><span>${esc(z.code)}</span><small>${locCount} 个库位</small>
-      </button>`;
+    const zoneTree = zones.map((z) => {
+      const children = state.locations.filter((l) => l.zone === z.code);
+      const open = !!openZones[z.code];
+      const leaves = children.map((l) => `<button type="button" class="zone-leaf ${l.code === masterLoc ? "active" : ""}" role="treeitem" data-pick-loc="${esc(l.code)}">${esc(l.code)}</button>`).join("");
+      return `<div class="zone-branch">
+        <div class="zone-row">
+          <button type="button" class="zone-twist" data-toggle-zone="${esc(z.code)}" aria-expanded="${open ? "true" : "false"}" aria-label="${open ? "收起" : "展开"}${esc(z.name)}"><span class="chev"></span></button>
+          <button type="button" class="zone-node ${z.code === masterZone ? "active" : ""}" role="treeitem" aria-selected="${z.code === masterZone ? "true" : "false"}" data-pick-zone="${esc(z.code)}"><b>${esc(z.name)}</b><span>${children.length}</span></button>
+        </div>
+        ${open ? `<div class="zone-children" role="group">${leaves || `<div class="zone-empty">还没有库位</div>`}</div>` : ""}
+      </div>`;
     }).join("");
-    const rows = locs.map((l, idx) => `<tr>
+    const rows = locs.map((l, idx) => `<tr class="${l.code === masterLoc ? "picked" : ""}">
       <td>${idx + 1}</td><td>${esc(zoneOf(l.zone) ? zoneOf(l.zone).name : l.zone)}</td><td>${esc(l.code)}</td>
       <td>${esc(locKind(l))}</td><td>${esc(locUsage(l))}</td><td>${esc(l.level)}</td><td>${esc(l.shelf)}</td><td>${esc(l.bin)}</td>
       <td>${l.disabled ? "停用" : "启用"}</td>
@@ -326,10 +336,10 @@
       <button type="button" class="linkish" data-loc-toggle="${esc(l.code)}">${l.disabled ? "启用" : "停用"}</button>
       ${dangerAction("删除", "loc:" + l.code, `data-loc-del="${esc(l.code)}"`)}</td>
     </tr>`);
-    return layout(title, "上方切换仓库，左侧选择库区，右侧查看该库区的库位。库位码继续使用仓库编码-货架-层格。", `
+    return layout(title, "上方切换仓库，左侧是库区树，展开后显示库位。右侧查看选中库区的库位。库位码继续使用仓库编码-货架-层格。", `
       <div class="list-card wh-switch"><div class="tabs" role="tablist">${whTabs}</div></div>
       <div class="master-grid">
-        <section class="master-col"><div class="master-head"><h2>库区</h2><span>${zones.length} 个</span><button class="btn" data-add-zone>新增</button></div><label class="stack"><span class="lbl">库区名称<span class="req">*</span></span><input id="newZoneName" class="stack-input" placeholder="新库区名称" /></label>${zoneCards || emptyHtml("这个仓库还没有库区", "填写名称后点击新增。")}</section>
+        <section class="master-col"><div class="master-head"><h2>库区</h2><span>${zones.length} 个</span><button class="btn" data-add-zone>新增</button></div><label class="stack"><span class="lbl">库区名称<span class="req">*</span></span><input id="newZoneName" class="stack-input" placeholder="新库区名称" /></label>${zoneTree ? `<div class="zone-tree" role="tree">${zoneTree}</div>` : emptyHtml("这个仓库还没有库区", "填写名称后点击新增。")}</section>
         <section class="master-col master-locs">
           <div class="master-head"><h2>库位</h2><span>${locs.length} 个</span><button class="btn secondary" id="printLoc">打印库位码</button><button class="btn" data-add-loc>新增</button></div>
           <div class="toolbar">
@@ -593,7 +603,7 @@
   function coverage() {
     return layout("功能清单", "按 CS-WMS 功能需求清单列出全部功能。页面使用示例数据，外部系统以示例报文代替。", `
       ${table(["编号", "模块", "功能", "优先级", "版本"], (window.WMS_FEATURES || []).map((f) => `<tr><td>${esc(f.id)}</td><td>${esc(f.module)}</td><td>${f.id === "WMS-0308" ? esc(f.name) : `<a class="linkish" href="#/f/${esc(f.id)}">${esc(f.name)}</a>`}</td><td>${esc(f.priority)}</td><td>${esc(f.version)}</td></tr>`))}
-      <div class="note list-note">还需要业务确认的事项：波兰仓正式编码；产品尺寸以 ERP 还是仓内实测为准。新品差异按清单使用 5%。ERP、OPS、PMC、TMS、DPP 目前没有可调用接口。</div>
+      <div class="note list-note">还需要业务确认的事项：产品尺寸以 ERP 还是仓内实测为准。新品差异按清单使用 5%。ERP、OPS、PMC、TMS、DPP 目前没有可调用接口。</div>
     `);
   }
 
@@ -733,10 +743,30 @@
       }, "仓库已删除");
     });
     document.querySelectorAll("[data-pick-wh]").forEach((btn) => {
-      btn.onclick = () => { masterWh = btn.dataset.pickWh; masterZone = ""; locCodeQ = ""; locKindQ = ""; locUsageQ = ""; render(); };
+      btn.onclick = () => { masterWh = btn.dataset.pickWh; masterZone = ""; masterLoc = ""; openZones = {}; locCodeQ = ""; locKindQ = ""; locUsageQ = ""; render(); };
+    });
+    document.querySelectorAll("[data-toggle-zone]").forEach((btn) => {
+      btn.onclick = () => {
+        const code = btn.dataset.toggleZone;
+        openZones[code] = !openZones[code];
+        render();
+      };
     });
     document.querySelectorAll("[data-pick-zone]").forEach((btn) => {
-      btn.onclick = () => { masterZone = btn.dataset.pickZone; locCodeQ = ""; locKindQ = ""; locUsageQ = ""; render(); };
+      btn.onclick = () => { masterZone = btn.dataset.pickZone; masterLoc = ""; openZones[masterZone] = true; locCodeQ = ""; locKindQ = ""; locUsageQ = ""; render(); };
+    });
+    document.querySelectorAll("[data-pick-loc]").forEach((btn) => {
+      btn.onclick = () => {
+        const loc = state.locations.find((item) => item.code === btn.dataset.pickLoc);
+        if (!loc) return;
+        masterZone = loc.zone;
+        masterLoc = loc.code;
+        openZones[masterZone] = true;
+        locCodeQ = "";
+        locKindQ = "";
+        locUsageQ = "";
+        render();
+      };
     });
     const locFilter = $("#locFilter");
     if (locFilter) locFilter.onclick = () => {
@@ -754,6 +784,8 @@
       while (state.zones.some((z) => z.code === masterWh + "-" + code)) { n += 1; code = "Z" + n; }
       state.zones.push({ code: masterWh + "-" + code, wh: masterWh, type: code, name });
       masterZone = masterWh + "-" + code;
+      masterLoc = "";
+      openZones[masterZone] = true;
       WMS.audit(state, "新增库区", masterZone, "", masterWh);
     }, "库区已新增");
     const addLoc = $("[data-add-loc]");

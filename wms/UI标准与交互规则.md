@@ -128,12 +128,13 @@
 | 容器 `.master-grid` | `grid-template-columns: 280px minmax(0,1fr)`，gap **12**，`align-items: start` |
 | 列卡片 `.master-col` | 白底、1px `--line`、圆角 10、内边距 12 |
 | 列头 `.master-head` | flex、gap 8、下边距 10；标题 `h2`、计数 12px `--muted`、按钮靠右 |
-| 列表项 `.master-card` | 块级、下边距 8、内边距 `12 14`、1px 边框、圆角 `--radius-md` |
-| 选中态 `.master-card.active` | 边框 `--brand`、底 `--brand-hl` |
+| 库区树 `.zone-tree` | 库区为父节点，展开后显示该库区的库位。不用卡片 |
+| 树节点 `.zone-node` / `.zone-leaf` | 行高至少 32，圆角 `--radius-sm`，无边框 |
+| 选中态 `.zone-node.active` / `.zone-leaf.active` | 底 `--brand-hl`，文字 `--brand` |
 | 顶部仓库切换 | 放在 `.list-card` 里，使用第 7 节的 `.tabs` / `.tab`。激活态是文字 `--brand`、字重 700、下边框 2px `--brand`。不用卡片式切换。 |
 | 滚动 | 左右两列各自独立滚动，不联动 |
 
-规则：左栏宽度固定 280，不随内容伸缩；右栏表格字号降一档（12px）以适应密集列；主从布局只用于「一类实体下挂另一类实体」的场景，不要拿来当普通两栏。仓库切换是页签，激活态用下划线，不用浅绿底卡片。
+规则：左栏宽度固定 280，不随内容伸缩；左栏库区用树，不用卡片；右栏表格字号降一档（12px）以适应密集列；主从布局只用于「一类实体下挂另一类实体」的场景，不要拿来当普通两栏。仓库切换是页签，激活态用下划线。
 
 ---
 
@@ -312,7 +313,7 @@
 | hover | 按钮变色；表格行底 `--row-hover`；文字按钮加下划线 |
 | active | 底色再深一档，不做位移动画 |
 | focus | 2px `--brand` 描边 + offset 2，全局 `:focus-visible`，不得移除 |
-| selected | 底 `--brand-hl` + 边框 `--brand`（`.master-card.active`） |
+| selected | 库区树选中用底 `--brand-hl`、文字 `--brand`（`.zone-node.active` / `.zone-leaf.active`） |
 | disabled | 透明度 0.45 + `cursor:not-allowed` |
 | loading | 实心按钮文案变为「处理中…」，并暂时不可再点 |
 | error | 边框 `--bad` + 12px 错误文案 |
@@ -381,7 +382,7 @@
 | 表格 | 原生 `table` + `.table-wrap`、`.list-card`、`.num`、`.muted`、`.empty` |
 | 页签 | `.tabs`、`.tab.active` |
 | 筛选/工具栏 | `.filters`、`.toolbar` |
-| 主从布局 | `.master-grid`、`.master-col`、`.master-head`、`.master-card.active`、`.wh-switch`、`.master-locs` |
+| 主从布局 | `.master-grid`、`.master-col`、`.master-head`、`.zone-tree`、`.zone-node.active`、`.zone-leaf.active`、`.wh-switch`、`.master-locs` |
 | 面板/表单 | `.panel`、`.section`、`.form-panel`、`.form-grid`、`.section-title`、`.req`、`.field-error` |
 | 反馈 | `.flash`、`.flash.err` |
 | 标签 | `.tag` / `.st` + `.warn` / `.bad` / `.ok` / `.info` / `.ver` |
@@ -416,7 +417,7 @@
 ## 18. 下指令模板
 
 > 按《WMS 后台 UI 标准与交互规则 v5.1》实现「库区管理」页面。技术栈：原生 HTML/CSS/JS，无框架无打包，哈希路由 `#/f/WMS-0302`。
-> 约束：主从双栏（`.master-grid` 280px + 1fr，gap 12）；上方仓库切换用 `.tabs` / `.tab`；左栏库区用 `.master-card`，选中态 `.active`；右栏表格 `th` 12px/`td` 13px、内边距 `8 12`、无斑马纹、空态用 `.empty`；面板头 `.master-head` 右侧放 `.btn`「新增」，计数在左；行内操作只用 `.linkish`（危险项加 `.bad` 且排最后）；新增走行内输入框 + 按钮，编辑走行内 `.panel.section` + `.form-grid`；操作结果统一用 `.flash` 横幅，失败用 `.flash.err` 并写明原因。
+> 约束：主从双栏（`.master-grid` 280px + 1fr，gap 12）；上方仓库切换用 `.tabs` / `.tab`；左栏库区用 `.zone-tree`，选中态 `.zone-node.active` / `.zone-leaf.active`，不用卡片；右栏表格 `th` 12px/`td` 13px、内边距 `8 12`、无斑马纹、空态用 `.empty`；面板头 `.master-head` 右侧放 `.btn`「新增」，计数在左；行内操作只用 `.linkish`（危险项加 `.bad` 且排最后）；新增走行内输入框 + 按钮，编辑走行内 `.panel.section` + `.form-grid`；操作结果统一用 `.flash` 横幅，失败用 `.flash.err` 并写明原因。
 > 只引用第 15 节 Token，不写死色值与圆角；不引入本规范外的字号。
 
 **六条底线**

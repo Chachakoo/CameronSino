@@ -29,7 +29,7 @@ alwaysApply: false
 
 - 顶栏 56px sticky，侧栏 280px sticky `top:56px`，内容区 `padding: 20px 24px 40px`。
 - 页面顺序固定：页头（`h1` + `.lead` + `.tags`）→ `.flash` → 内容卡片。
-- 主从双栏用 `.master-grid`（`280px minmax(0,1fr)`，gap 12），左栏 `.master-col`、右栏 `.master-locs`，库区选中态 `.active` 用 `--brand-hl` 底 + `--brand` 边框。上方仓库切换用 `.tabs` / `.tab`，激活态用文字主色和下划线，不用卡片。
+- 主从双栏用 `.master-grid`（`280px minmax(0,1fr)`，gap 12），左栏 `.master-col` 用 `.zone-tree` 显示库区和库位，右栏 `.master-locs`。库区选中态用 `--brand-hl` 底和 `--brand` 文字，不用卡片。上方仓库切换用 `.tabs` / `.tab`，激活态用文字主色和下划线。
 - 表格：`th` 12px/700/`--muted`/`--offset` 底/内边距 `8 12`/sticky；`td` 13px/内边距 `8 12`/下边线 `--divider`。无斑马纹、无竖线。数字列必须加 `.num`（右对齐 + `tabular-nums`）。空态用 `.empty`，写标题和说明。容器 `.list-card` + `.table-wrap`。
 - 表单：控件 `min-height:32`、圆角 4、内边距 `6 8`；聚焦边框 `--brand` + `box-shadow: 0 0 0 3px var(--brand-hl)`；栅格 `.form-grid` `minmax(160px,1fr)` gap 10；标签在上。必填星号用 `.req`。
 - 行内操作容器 `.ops` gap 6。
