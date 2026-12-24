@@ -18,6 +18,13 @@
   let locKindQ = "";
   let locUsageQ = "";
   let whEdit = null;
+  let whDraft = null;
+  let whErrors = {};
+  let flashTimer = null;
+  let confirmKey = "";
+  let confirmTimer = null;
+  let escArmed = false;
+  let lastHash = "";
 
   const $ = (sel, root) => (root || document).querySelector(sel);
   function esc(v) {
@@ -56,6 +63,101 @@
   function groupLabel(name) {
     const pack = GROUP_I18N[state.lang];
     return pack && pack[name] ? pack[name] : name;
+  }
+
+  function emptyHtml(title, hint) {
+    return `<div class="empty"><b>${esc(title || "没有记录")}</b><span>${esc(hint || "当前条件下没有可显示的数据。")}</span></div>`;
+  }
+  function emptyRow(cols, title, hint) {
+    return `<tr><td colspan="${cols}">${emptyHtml(title, hint)}</td></tr>`;
+  }
+  function dangerAction(label, key, attrs) {
+    if (confirmKey === key) {
+      return `<button type="button" class="linkish bad" ${attrs}>确认${esc(label)}</button><button type="button" class="linkish" data-confirm-cancel>取消</button>`;
+    }
+    return `<button type="button" class="linkish bad" data-ask-confirm="${esc(key)}">${esc(label)}</button>`;
+  }
+  function askConfirm(key) {
+    confirmKey = key;
+    clearTimeout(confirmTimer);
+    confirmTimer = setTimeout(() => {
+      if (confirmKey === key) {
+        confirmKey = "";
+        render();
+      }
+    }, 5000);
+    render();
+  }
+  function formDirty() {
+    if (!whEdit || !whDraft) return false;
+    const code = $("#whCode");
+    if (!code) return false;
+    return ["whCode", "whName", "whType", "whCountry", "whTz", "whEu", "whPmc", "whAddress", "whContact"].some((id) => {
+      const el = $("#" + id);
+      return el && String(el.value) !== String(whDraft[id] ?? "");
+    });
+  }
+  function captureWarehouseDraft() {
+    whDraft = {
+      whCode: ($("#whCode") && $("#whCode").value) || "",
+      whName: ($("#whName") && $("#whName").value) || "",
+      whType: ($("#whType") && $("#whType").value) || "",
+      whCountry: ($("#whCountry") && $("#whCountry").value) || "",
+      whTz: ($("#whTz") && $("#whTz").value) || "",
+      whEu: ($("#whEu") && $("#whEu").value) || "",
+      whPmc: ($("#whPmc") && $("#whPmc").value) || "",
+      whAddress: ($("#whAddress") && $("#whAddress").value) || "",
+      whContact: ($("#whContact") && $("#whContact").value) || ""
+    };
+  }
+  function alignNumbers() {
+    document.querySelectorAll("table").forEach((tableEl) => {
+      const heads = [...tableEl.querySelectorAll("thead th")];
+      const rows = [...tableEl.querySelectorAll("tbody tr")].filter((row) => !row.querySelector(".empty"));
+      heads.forEach((th, i) => {
+        const values = rows.map((row) => (row.children[i] ? row.children[i].textContent.trim() : "")).filter((text) => text && text !== "—");
+        if (!values.length) return;
+        if (values.every((text) => /^-?\d+(\.\d+)?$/.test(text) || /^-?\d+(\.\d+)?\s*→\s*-?\d+(\.\d+)?$/.test(text))) {
+          th.classList.add("num");
+          rows.forEach((row) => { if (row.children[i]) row.children[i].classList.add("num"); });
+        }
+      });
+    });
+  }
+  function scheduleFlashClear() {
+    clearTimeout(flashTimer);
+    if (!flash || flash.err) return;
+    flashTimer = setTimeout(() => {
+      flash = null;
+      const node = document.querySelector(".flash:not(.err)");
+      if (node) node.remove();
+    }, 3000);
+  }
+  function armButtons() {
+    document.querySelectorAll("button").forEach((btn) => {
+      const prev = btn.onclick;
+      if (!prev || btn.dataset.armed) return;
+      btn.dataset.armed = "1";
+      btn.onclick = (ev) => {
+        if (btn.disabled) return;
+        const action = btn.classList.contains("btn") || btn.classList.contains("linkish");
+        if (action && btn.classList.contains("btn")) {
+          btn.disabled = true;
+          btn.classList.add("is-busy");
+          btn.dataset.label = btn.textContent;
+          btn.style.minWidth = btn.offsetWidth + "px";
+          btn.textContent = "处理中…";
+        }
+        try { prev.call(btn, ev); }
+        finally {
+          if (document.body.contains(btn) && btn.dataset.label) {
+            btn.disabled = false;
+            btn.classList.remove("is-busy");
+            btn.textContent = btn.dataset.label;
+          }
+        }
+      };
+    });
   }
 
   function saveAndRender(message, isErr) {
@@ -128,7 +230,12 @@
   }
 
   function table(headers, rows) {
-    return `<div class="list-card table-wrap"><table><thead><tr>${headers.map((h) => `<th>${h}</th>`).join("")}</tr></thead><tbody>${rows.join("") || `<tr><td colspan="${headers.length}" class="muted">没有记录</td></tr>`}</tbody></table></div>`;
+    return `<div class="list-card table-wrap"><table><thead><tr>${headers.map((h) => `<th>${h}</th>`).join("")}</tr></thead><tbody>${rows.join("") || emptyRow(headers.length)}</tbody></table></div>`;
+  }
+
+  function notFound() {
+    return layout("页面不存在", "这个地址没有对应页面。请从左侧菜单重新进入。", `
+      <div class="panel">${emptyHtml("没有找到这个页面", "请从左侧菜单重新进入，或回到作业看板。")}<div class="btn-row end"><a class="btn" href="#/home">回到作业看板</a></div></div>`);
   }
 
   function home() {
@@ -146,7 +253,7 @@
     return layout("作业看板", "按当前仓库查看今日待办。贴标、出库和调拨从侧栏进入。", `
       <section class="hero">
         <div>
-          <h1>${esc(whName(wh))} · 今日作业</h1>
+          <h2>${esc(whName(wh))} · 今日作业</h2>
           <p>示例账套，数据保存在本机浏览器。签收后进入待检，上架后才计入可用。波兰仓编码尚未定稿，暂用 WH-PL。</p>
           <div class="btn-row">
             <a class="btn" href="#/asn">处理到货预约</a>
@@ -219,12 +326,12 @@
       <td>${l.disabled ? "停用" : "启用"}</td>
       <td class="ops"><button type="button" class="linkish" data-loc-stock="${esc(l.code)}">库存</button>
       <button type="button" class="linkish" data-loc-toggle="${esc(l.code)}">${l.disabled ? "启用" : "停用"}</button>
-      <button type="button" class="linkish bad" data-loc-del="${esc(l.code)}">删除</button></td>
+      ${dangerAction("删除", "loc:" + l.code, `data-loc-del="${esc(l.code)}"`)}</td>
     </tr>`);
     return layout(title, "上方切换仓库，左侧选择库区，右侧查看该库区的库位。库位码继续使用仓库编码-货架-层格。", `
       <div class="master-tabs" role="tablist">${whTabs}</div>
       <div class="master-grid">
-        <section class="master-col"><div class="master-head"><h2>库区</h2><span>${zones.length} 个</span><button class="btn" data-add-zone>新增</button></div><input id="newZoneName" placeholder="新库区名称" style="width:100%;margin-bottom:8px" />${zoneCards || `<p class="muted">这个仓库还没有库区</p>`}</section>
+        <section class="master-col"><div class="master-head"><h2>库区</h2><span>${zones.length} 个</span><button class="btn" data-add-zone>新增</button></div><label class="stack"><span class="lbl">库区名称<span class="req">*</span></span><input id="newZoneName" class="stack-input" placeholder="新库区名称" /></label>${zoneCards || emptyHtml("这个仓库还没有库区", "填写名称后点击新增。")}</section>
         <section class="master-col master-locs">
           <div class="master-head"><h2>库位</h2><span>${locs.length} 个</span><button class="btn secondary" id="printLoc">打印库位码</button><button class="btn" data-add-loc>新增</button></div>
           <div class="toolbar">
@@ -284,13 +391,15 @@
       <td>${esc(w.address || "")}</td>
       <td>${esc(w.contact || "")}</td>
       <td class="ops"><button type="button" class="linkish" data-wh-edit="${esc(w.code)}">编辑</button>
-      <button type="button" class="linkish bad" data-wh-del="${esc(w.code)}">删除</button></td>
+      ${dangerAction("删除", "wh:" + w.code, `data-wh-del="${esc(w.code)}"`)}</td>
     </tr>`);
-    const form = formWh ? `<div class="panel section">
+    const err = (id) => whErrors[id] ? `<span class="field-error">${esc(whErrors[id])}</span>` : "";
+    const invalid = (id) => whErrors[id] ? "invalid" : "";
+    const form = formWh ? `<div class="panel form-panel">
       <h2>${whEdit === "new" ? "新增仓库" : "编辑仓库"}</h2>
       <div class="form-grid">
-        <label>仓库编码<input id="whCode" value="${esc(formWh.code)}" ${whEdit === "new" ? "" : "readonly"} /></label>
-        <label>名称<input id="whName" value="${esc(formWh.name)}" /></label>
+        <label><span class="lbl">仓库编码<span class="req">*</span></span><input id="whCode" class="${invalid("whCode")}" value="${esc(formWh.code)}" ${whEdit === "new" ? "" : "disabled"} />${whEdit === "new" ? "" : `<span class="muted">编码保存后不能修改</span>`}${err("whCode")}</label>
+        <label><span class="lbl">名称<span class="req">*</span></span><input id="whName" class="${invalid("whName")}" value="${esc(formWh.name)}" />${err("whName")}</label>
         <label>类型<select id="whType">${warehouseTypes().map((v) => `<option ${formWh.type === v ? "selected" : ""}>${v}</option>`).join("")}</select></label>
         <label>国家<input id="whCountry" value="${esc(formWh.country)}" /></label>
         <label>时区<input id="whTz" value="${esc(formWh.tz)}" /></label>
@@ -299,23 +408,23 @@
         <label>地址<input id="whAddress" value="${esc(formWh.address || "")}" /></label>
         <label>联系人<input id="whContact" value="${esc(formWh.contact || "")}" /></label>
       </div>
-      <div class="toolbar" style="margin-top:12px"><button class="btn" id="whSave">保存</button><button class="btn secondary" id="whCancel">取消</button></div>
+      <div class="btn-row end"><button class="btn secondary" id="whCancel" type="button">取消</button><button class="btn" id="whSave" type="button">保存</button></div>
     </div>` : "";
     return layout("仓库", "维护仓库编码、名称、类型、国家、时区、是否EU、可贴标、地址和联系人。示例数据，不连接生产系统。", `
+      ${form}
       <div class="list-card">
         <div class="toolbar"><button class="btn" id="whNew">新增</button><span class="muted">共 ${state.warehouses.length} 条</span></div>
-        <div class="table-wrap"><table><thead><tr>${["仓库编码", "名称", "类型", "国家", "时区", "是否EU", "可贴标", "地址", "联系人", "操作"].map((h) => `<th>${h}</th>`).join("")}</tr></thead><tbody>${rows.join("")}</tbody></table></div>
+        <div class="table-wrap"><table><thead><tr>${["仓库编码", "名称", "类型", "国家", "时区", "是否EU", "可贴标", "地址", "联系人", "操作"].map((h) => `<th>${h}</th>`).join("")}</tr></thead><tbody>${rows.join("") || emptyRow(10, "还没有仓库", "点击新增维护仓库资料。")}</tbody></table></div>
       </div>
-      ${form}
     `);
   }
 
   function locations() { return masterPage(); }
 
   function products() {
-    return layout("产品档案", "型号来自示例主数据。仓储属性包括尺寸、重量、电池参数和默认包装方案。CS-EFT822SL 的尺寸重量取自此前只读看到的产品详情，其余型号是包装设计里的演示尺寸。", table(
+    return layout("产品列表", "型号来自示例主数据。仓储属性包括尺寸、重量、电池参数和默认包装方案。CS-EFT822SL 的尺寸重量取自此前只读看到的产品详情，其余型号是包装设计里的演示尺寸。", table(
       ["型号", "名称", "体系", "电压", "容量", "Wh", "尺寸 mm", "净重 g", "DPP", "默认方案"],
-      state.products.map((p) => `<tr><td>${esc(p.sku)}</td><td>${esc(p.name)}</td><td>${esc(p.chemistry)}</td><td>${p.voltage}</td><td>${p.mah}</td><td>${p.wh}</td><td>${p.l}×${p.w}×${p.h}</td><td>${p.netG}</td><td>${p.dpp ? "需要" : "不需要"}</td><td>${esc(p.scheme || "未配置")}</td></tr>`)
+      state.products.map((p) => `<tr><td>${esc(p.sku)}</td><td>${esc(p.name)}</td><td>${esc(p.chemistry)}</td><td class="num">${p.voltage}</td><td class="num">${p.mah}</td><td class="num">${p.wh}</td><td>${p.l}×${p.w}×${p.h}</td><td class="num">${p.netG}</td><td>${p.dpp ? "需要" : "不需要"}</td><td>${esc(p.scheme || "未配置")}</td></tr>`)
     ));
   }
 
@@ -346,7 +455,7 @@
   function schemes() {
     const rows = state.schemes.map((s) => {
       const plan = WMS.cartonPlan(s, s.n * s.m);
-      return `<tr><td>${esc(s.id)}</td><td>${esc(s.sku)}</td><td>${esc(s.l1)}</td><td>${esc(s.l2)} × ${s.n}</td><td>${esc(s.l3)} × ${s.m}</td><td>${plan.perBox}</td><td>${statusTag(s.status)}</td><td>${s.status === "待审核" ? `<button class="btn" data-approve-scheme="${esc(s.id)}">审核生效</button>` : ""}</td></tr>`;
+      return `<tr><td>${esc(s.id)}</td><td>${esc(s.sku)}</td><td>${esc(s.l1)}</td><td>${esc(s.l2)} × ${s.n}</td><td>${esc(s.l3)} × ${s.m}</td><td class="num">${plan.perBox}</td><td>${statusTag(s.status)}</td><td class="ops">${s.status === "待审核" ? `<button type="button" class="linkish" data-approve-scheme="${esc(s.id)}">审核生效</button>` : ""}</td></tr>`;
     });
     return layout("包装方案", "已审核方案才能被发货检索使用。推荐按每边 3mm 余量选择最小可容纳产品盒。", `
       <div class="toolbar">
@@ -398,17 +507,17 @@
     const tabs = ["", "待到货", "待IQC", "待收货", "待上架", "已完成"];
     const rows = docs.map((a) => {
       let action = "";
-      if (a.status === "待到货") action = `<button class="btn" data-sign="${a.id}">签收</button>`;
-      if (a.status === "待IQC") action = `<button class="btn" data-iqc-pass="${a.id}">IQC合格</button> <button class="btn danger" data-iqc-fail="${a.id}">整批不良</button>`;
-      if (a.status === "待收货") action = `<button class="btn" data-receive="${a.id}">按合格数收货</button>`;
-      if (a.status === "待上架") action = `<button class="btn" data-putaway="${a.id}">上架到 ${esc(a.suggestCell)}</button>`;
-      return `<tr><td>${esc(a.id)}</td><td>${esc(a.po)}</td><td>${esc(a.supplier)}</td><td>${esc(a.lines[0].sku)}</td><td>${a.lines[0].qty}</td><td>${statusTag(a.status)}</td><td>${esc(a.batch || "—")}</td><td><div class="ops">${action}</div></td></tr>`;
+      if (a.status === "待到货") action = `<button type="button" class="linkish" data-sign="${a.id}">签收</button>`;
+      if (a.status === "待IQC") action = `<button type="button" class="linkish" data-iqc-pass="${a.id}">IQC合格</button>${dangerAction("整批不良", "iqc:" + a.id, `data-iqc-fail="${a.id}"`)}`;
+      if (a.status === "待收货") action = `<button type="button" class="linkish" data-receive="${a.id}">按合格数收货</button>`;
+      if (a.status === "待上架") action = `<button type="button" class="linkish" data-putaway="${a.id}">上架到 ${esc(a.suggestCell)}</button>`;
+      return `<tr><td>${esc(a.id)}</td><td>${esc(a.po)}</td><td>${esc(a.supplier)}</td><td>${esc(a.lines[0].sku)}</td><td class="num">${a.lines[0].qty}</td><td>${statusTag(a.status)}</td><td>${esc(a.batch || "—")}</td><td><div class="ops">${action}</div></td></tr>`;
     });
     return layout("到货预约", "流程：签收进入待检，IQC 合格后才能收货，收货生成批次，上架后才变为可用。", `
       <div class="note">示例预约 ASN-20261223-01 可按按钮走完。签收会把 200 块记入待检；上架前这些数量不计入可用。</div>
       <div class="list-card">
         <div class="tabs">${tabs.map((tab) => `<button type="button" class="tab ${asnTab === tab ? "active" : ""}" data-asn-tab="${tab}">${tab || "全部"}</button>`).join("")}</div>
-        <div class="table-wrap"><table><thead><tr>${["ASN", "采购单", "供应商", "型号", "数量", "状态", "批次", "操作"].map((h) => `<th>${h}</th>`).join("")}</tr></thead><tbody>${rows.join("") || `<tr><td colspan="8" class="muted">没有记录</td></tr>`}</tbody></table></div>
+        <div class="table-wrap"><table><thead><tr>${["ASN", "采购单", "供应商", "型号", "数量", "状态", "批次", "操作"].map((h) => `<th>${h}</th>`).join("")}</tr></thead><tbody>${rows.join("") || emptyRow(8, "没有到货预约", "切换页签或仓库后再查看。")}</tbody></table></div>
       </div>
     `);
   }
@@ -422,8 +531,8 @@
 
   function opening() {
     return layout("期初库存导入", "每行：仓库编码,库位码,型号,批次,数量。导入后直接成为可用库存，并写期初流水。", `
-      <textarea id="openText" rows="6" style="width:100%">WH001,WH001-01-A2,CS-18650-3000,US-OPEN-001,24</textarea>
-      <div class="toolbar" style="margin-top:8px"><button class="btn" id="openGo">校验并导入</button></div>
+      <textarea id="openText" class="full" rows="6">WH001,WH001-01-A2,CS-18650-3000,US-OPEN-001,24</textarea>
+      <div class="toolbar block-gap"><button class="btn" id="openGo">校验并导入</button></div>
     `);
   }
 
@@ -434,26 +543,27 @@
     const rows = state.inventory.filter((r) => r.wh === state.currentWh)
       .filter((r) => !q || r.sku.includes(q) || r.cell.includes(q) || r.batch.includes(q))
       .filter((r) => !status || r.status === status)
-      .map((r) => `<tr><td>${esc(r.sku)}</td><td>${esc(r.cell)}</td><td>${esc(r.zone)}</td><td>${esc(r.batch)}</td><td>${stockTag(r.status)}</td><td>${r.qty}</td></tr>`);
+      .map((r) => `<tr><td>${esc(r.sku)}</td><td>${esc(r.cell)}</td><td>${esc(r.zone)}</td><td>${esc(r.batch)}</td><td>${stockTag(r.status)}</td><td class="num">${r.qty}</td></tr>`);
     const sum = WMS.stockSummary(state, state.currentWh);
     return layout("多维库存", "按仓库、库位、批次和状态查看。同一型号可以分布在多个库位。", `
       <div class="grid kpis">
         ${[["在库", sum.onHand], ["可用", sum.available], ["锁定", sum.locked], ["冻结", sum.frozen], ["待检", sum.qc], ["待上架", sum.pending]].map(([k, v]) => `<div class="kpi"><div class="k">${k}</div><div class="v">${v}</div></div>`).join("")}
       </div>
-      <div class="list-card" style="margin-top:12px">
+      <div class="list-card block-gap">
         <div class="filters">
           <input id="invQ" placeholder="型号 / 库位 / 批次" value="${esc(q)}" />
           <select id="invStatus"><option value="">全部状态</option>${Object.entries(WMS.STATUS).map(([k, v]) => `<option value="${k}" ${status === k ? "selected" : ""}>${v}</option>`).join("")}</select>
           <button class="btn" id="invSearch">查询</button>
         </div>
-        <div class="table-wrap"><table><thead><tr>${["型号", "库位", "库区", "批次", "状态", "数量"].map((h) => `<th>${h}</th>`).join("")}</tr></thead><tbody>${rows.join("") || `<tr><td colspan="6" class="muted">没有记录</td></tr>`}</tbody></table></div>
+        <div class="table-wrap"><table><thead><tr>${["型号", "库位", "库区", "批次", "状态", "数量"].map((h) => `<th>${h}</th>`).join("")}</tr></thead><tbody>${rows.join("") || emptyRow(6, "没有库存记录", "调整筛选条件后再查询。")}</tbody></table></div>
+        ${rows.length > 200 ? `<p class="muted list-note">结果超过 200 行，请缩小筛选范围。</p>` : ""}
       </div>
     `);
   }
 
   function ledger() {
     const rows = state.ledger.filter((r) => !r.wh || r.wh === state.currentWh || r.docNo.includes(state.currentWh)).slice(0, 80).map((r) =>
-      `<tr><td>${esc(r.time.replace("T", " ").slice(0, 19))}</td><td>${esc(r.docType)}</td><td>${esc(r.docNo)}</td><td>${esc(r.sku)}</td><td>${esc(r.batch)}</td><td>${esc(r.cell)}</td><td>${esc(WMS.STATUS[r.status] || r.status)}</td><td>${r.qty}</td><td>${r.before} → ${r.after}</td><td>${esc(r.user)}</td></tr>`
+      `<tr><td>${esc(r.time.replace("T", " ").slice(0, 19))}</td><td>${esc(r.docType)}</td><td>${esc(r.docNo)}</td><td>${esc(r.sku)}</td><td>${esc(r.batch)}</td><td>${esc(r.cell)}</td><td>${esc(WMS.STATUS[r.status] || r.status)}</td><td class="num">${r.qty}</td><td class="num">${r.before} → ${r.after}</td><td>${esc(r.user)}</td></tr>`
     );
     return layout("库存流水", "每次签收、质检、收货、上架、期初和调整都会留下变动前后数量。", table(
       ["时间", "单据类型", "单号", "型号", "批次", "库位", "状态", "变动", "前后", "操作人"], rows
@@ -461,16 +571,16 @@
   }
 
   function adjust() {
-    const rows = state.adjustments.map((a) => `<tr><td>${esc(a.id)}</td><td>${esc(a.sku)}</td><td>${esc(a.cell)}</td><td>${esc(a.batch)}</td><td>${a.qty}</td><td>${esc(a.reason)}</td><td>${statusTag(a.status)}</td><td>${a.status === "待审批" ? `<button class="btn" data-adj-ok="${a.id}">通过</button> <button class="btn secondary" data-adj-no="${a.id}">驳回</button>` : ""}</td></tr>`);
+    const rows = state.adjustments.map((a) => `<tr><td>${esc(a.id)}</td><td>${esc(a.sku)}</td><td>${esc(a.cell)}</td><td>${esc(a.batch)}</td><td class="num">${a.qty}</td><td>${esc(a.reason)}</td><td>${statusTag(a.status)}</td><td class="ops">${a.status === "待审批" ? `<button type="button" class="linkish" data-adj-ok="${a.id}">通过</button><button type="button" class="linkish" data-adj-no="${a.id}">驳回</button>` : ""}</td></tr>`);
     return layout("库存调整", "库存不能直接删除。调整单提交后，需切换到主管账号审批才会改库存。", `
       <div class="form-grid panel">
-        <label>型号<input id="adjSku" value="CS-18650-3000" /></label>
-        <label>库位<input id="adjCell" value="WH755-01-A1" /></label>
-        <label>批次<input id="adjBatch" value="HL-20261201-001" /></label>
-        <label>数量，负数为减少<input id="adjQty" value="-2" /></label>
-        <label>原因<input id="adjReason" value="错录修正" /></label>
+        <label><span class="lbl">型号<span class="req">*</span></span><input id="adjSku" value="CS-18650-3000" /></label>
+        <label><span class="lbl">库位<span class="req">*</span></span><input id="adjCell" value="WH755-01-A1" /></label>
+        <label><span class="lbl">批次<span class="req">*</span></span><input id="adjBatch" value="HL-20261201-001" /></label>
+        <label><span class="lbl">数量，负数为减少<span class="req">*</span></span><input id="adjQty" value="-2" /></label>
+        <label><span class="lbl">原因<span class="req">*</span></span><input id="adjReason" value="错录修正" /></label>
       </div>
-      <div class="toolbar" style="margin-top:8px"><button class="btn" id="adjGo">提交调整单</button></div>
+      <div class="toolbar block-gap"><button class="btn" id="adjGo">提交调整单</button></div>
       ${table(["单号", "型号", "库位", "批次", "数量", "原因", "状态", "操作"], rows)}
     `);
   }
@@ -485,7 +595,7 @@
   function coverage() {
     return layout("功能清单", "按 CS-WMS 功能需求清单列出全部功能。页面使用示例数据，外部系统以示例报文代替。", `
       ${table(["编号", "模块", "功能", "优先级", "版本"], (window.WMS_FEATURES || []).map((f) => `<tr><td>${esc(f.id)}</td><td>${esc(f.module)}</td><td>${f.id === "WMS-0308" ? esc(f.name) : `<a class="linkish" href="#/f/${esc(f.id)}">${esc(f.name)}</a>`}</td><td>${esc(f.priority)}</td><td>${esc(f.version)}</td></tr>`))}
-      <div class="note" style="margin-top:12px">还需要业务确认的事项：波兰仓正式编码；产品尺寸以 ERP 还是仓内实测为准。新品差异按清单使用 5%。ERP、OPS、PMC、TMS、DPP 目前没有可调用接口。</div>
+      <div class="note list-note">还需要业务确认的事项：波兰仓正式编码；产品尺寸以 ERP 还是仓内实测为准。新品差异按清单使用 5%。ERP、OPS、PMC、TMS、DPP 目前没有可调用接口。</div>
     `);
   }
 
@@ -535,40 +645,80 @@
     const printLoc = $("#printLoc");
     if (printLoc) printLoc.onclick = () => window.print();
     const whNew = $("#whNew");
-    if (whNew) whNew.onclick = () => { whEdit = "new"; render(); };
+    if (whNew) whNew.onclick = () => { whEdit = "new"; whErrors = {}; escArmed = false; render(); };
     document.querySelectorAll("[data-wh-edit]").forEach((btn) => {
-      btn.onclick = () => { whEdit = btn.dataset.whEdit; render(); };
+      btn.onclick = () => { whEdit = btn.dataset.whEdit; whErrors = {}; escArmed = false; render(); };
     });
     const whCancel = $("#whCancel");
-    if (whCancel) whCancel.onclick = () => { whEdit = null; render(); };
+    if (whCancel) whCancel.onclick = () => { whEdit = null; whErrors = {}; whDraft = null; render(); };
     const whSave = $("#whSave");
-    if (whSave) whSave.onclick = () => run(() => {
+    if (whSave) whSave.onclick = () => {
       const code = $("#whCode").value.trim();
       const name = $("#whName").value.trim();
-      if (!code || !name) throw new Error("请填写仓库编码和名称");
-      const patch = {
-        name,
-        type: $("#whType").value,
-        country: $("#whCountry").value.trim(),
-        tz: $("#whTz").value.trim(),
-        eu: $("#whEu").value === "是",
-        pmc: $("#whPmc").value === "是",
-        address: $("#whAddress").value.trim(),
-        contact: $("#whContact").value.trim()
+      whErrors = {};
+      if (!code) whErrors.whCode = "请填写仓库编码";
+      if (!name) whErrors.whName = "请填写仓库名称";
+      if (whEdit === "new" && code && state.warehouses.some((w) => w.code === code)) whErrors.whCode = "仓库编码已存在，请换一个编码";
+      if (Object.keys(whErrors).length) { render(); return; }
+      run(() => {
+        const patch = {
+          name,
+          type: $("#whType").value,
+          country: $("#whCountry").value.trim(),
+          tz: $("#whTz").value.trim(),
+          eu: $("#whEu").value === "是",
+          pmc: $("#whPmc").value === "是",
+          address: $("#whAddress").value.trim(),
+          contact: $("#whContact").value.trim()
+        };
+        if (whEdit === "new") {
+          state.warehouses.push({ code, ...patch, modules: patch.type });
+          seedWarehouseLayout(code);
+          WMS.audit(state, "新增仓库", code, "", name);
+        } else {
+          const wh = state.warehouses.find((w) => w.code === whEdit);
+          if (!wh) throw new Error("仓库不存在");
+          Object.assign(wh, patch);
+          WMS.audit(state, "编辑仓库", wh.code, "", name);
+        }
+        whEdit = null;
+        whErrors = {};
+        whDraft = null;
+      }, "仓库已保存");
+    };
+    ["whCode", "whName"].forEach((id) => {
+      const el = $("#" + id);
+      if (!el || el.disabled) return;
+      el.onblur = () => {
+        const message = id === "whCode" ? "请填写仓库编码" : "请填写仓库名称";
+        const bad = !el.value.trim();
+        el.classList.toggle("invalid", bad);
+        const label = el.closest("label");
+        const old = label && label.querySelector(".field-error");
+        if (old) old.remove();
+        if (bad && label) label.insertAdjacentHTML("beforeend", `<span class="field-error">${message}</span>`);
+        if (bad) whErrors[id] = message;
+        else delete whErrors[id];
       };
-      if (whEdit === "new") {
-        if (state.warehouses.some((w) => w.code === code)) throw new Error("仓库编码已存在");
-        state.warehouses.push({ code, ...patch, modules: patch.type });
-        seedWarehouseLayout(code);
-        WMS.audit(state, "新增仓库", code, "", name);
-      } else {
-        const wh = state.warehouses.find((w) => w.code === whEdit);
-        if (!wh) throw new Error("仓库不存在");
-        Object.assign(wh, patch);
-        WMS.audit(state, "编辑仓库", wh.code, "", name);
-      }
-      whEdit = null;
-    }, "仓库已保存");
+    });
+    document.querySelectorAll("[data-ask-confirm]").forEach((btn) => {
+      btn.onclick = () => {
+        const key = btn.dataset.askConfirm;
+        if (key.indexOf("wh:") === 0) {
+          const code = key.slice(3);
+          if (state.warehouses.length <= 1) { flash = { text: "至少保留一个仓库", err: true }; render(); return; }
+          if (state.inventory.some((r) => r.wh === code && r.qty > 0)) { flash = { text: "仓库还有库存，不能删除", err: true }; render(); return; }
+        }
+        if (key.indexOf("loc:") === 0) {
+          const code = key.slice(4);
+          if (stockAt(code) > 0) { flash = { text: "库位上还有库存，不能删除", err: true }; render(); return; }
+        }
+        askConfirm(key);
+      };
+    });
+    document.querySelectorAll("[data-confirm-cancel]").forEach((btn) => {
+      btn.onclick = () => { confirmKey = ""; clearTimeout(confirmTimer); render(); };
+    });
     document.querySelectorAll("[data-wh-del]").forEach((btn) => {
       btn.onclick = () => run(() => {
         const code = btn.dataset.whDel;
@@ -580,6 +730,7 @@
         if (state.currentWh === code) state.currentWh = state.warehouses[0].code;
         if (masterWh === code) masterWh = "";
         if (whEdit === code) whEdit = null;
+        confirmKey = "";
         WMS.audit(state, "删除仓库", code, "", "已删除");
       }, "仓库已删除");
     });
@@ -636,6 +787,7 @@
         const code = btn.dataset.locDel;
         if (stockAt(code) > 0) throw new Error("库位上还有库存，不能删除");
         state.locations = state.locations.filter((l) => l.code !== code);
+        confirmKey = "";
         WMS.audit(state, "删除库位", code, "", "已删除");
       }, "库位已删除");
     });
@@ -660,7 +812,10 @@
       btn.onclick = () => run(() => WMS.iqcAsn(state, btn.dataset.iqcPass, true, 0, ""), "IQC 合格，等待收货");
     });
     document.querySelectorAll("[data-iqc-fail]").forEach((btn) => {
-      btn.onclick = () => run(() => WMS.iqcAsn(state, btn.dataset.iqcFail, false, 200, "漏液"), "整批转入不良");
+      btn.onclick = () => run(() => {
+        confirmKey = "";
+        WMS.iqcAsn(state, btn.dataset.iqcFail, false, 200, "漏液");
+      }, "整批转入不良");
     });
     document.querySelectorAll("[data-receive]").forEach((btn) => {
       btn.onclick = () => {
@@ -696,13 +851,52 @@
       save: () => saveAndRender("已保存"),
       fail: (message) => { flash = { text: message, err: true }; render(); }
     });
+    document.querySelectorAll(".filters input, .toolbar input, #locCodeQ").forEach((input) => {
+      input.onkeydown = (ev) => {
+        if (ev.key !== "Enter") return;
+        const go = input.closest(".filters, .master-locs, .toolbar");
+        const btn = go && go.querySelector("button.btn");
+        if (btn) { ev.preventDefault(); btn.click(); }
+      };
+    });
+    document.onkeydown = (ev) => {
+      if (ev.key !== "Escape" || !whEdit) return;
+      if (formDirty() && !escArmed) {
+        escArmed = true;
+        flash = { text: "仓库表单有未保存内容。再按一次 ESC 或点击取消才会关闭。", err: true };
+        render();
+        return;
+      }
+      whEdit = null;
+      whErrors = {};
+      whDraft = null;
+      escArmed = false;
+      render();
+    };
+    armButtons();
   }
 
   function render() {
     const hash = location.hash || "#/home";
-    const page = (hash === "#/barcodes" || hash === "#/f/WMS-0308") ? home : (pages[hash] || (window.WMS_PAGES && window.WMS_PAGES[hash]) || home);
+    const known = hash === "#/barcodes" || hash === "#/f/WMS-0308" || pages[hash] || (window.WMS_PAGES && window.WMS_PAGES[hash]);
+    const page = (hash === "#/barcodes" || hash === "#/f/WMS-0308") ? home : (pages[hash] || (window.WMS_PAGES && window.WMS_PAGES[hash]) || notFound);
+    if (!known && hash !== "#/home" && hash !== "") {
+      document.title = "页面不存在 · 仓库管理 WMS";
+    } else {
+      document.title = "仓库管理 WMS";
+    }
     document.getElementById("app").innerHTML = page();
     bind();
+    alignNumbers();
+    scheduleFlashClear();
+    if (whEdit) {
+      captureWarehouseDraft();
+      const first = $("#whCode") && !$("#whCode").disabled ? $("#whCode") : $("#whName");
+      if (first) first.focus();
+      const bad = $(".invalid");
+      if (bad) { bad.focus(); bad.scrollIntoView({ block: "center" }); }
+    }
+    lastHash = hash;
   }
 
   window.WMS_LEGACY = {
@@ -712,8 +906,19 @@
     "#/inbound": inbound, "#/opening": opening, "#/inventory": inventory, "#/ledger": ledger,
     "#/adjust": adjust, "#/audit": auditPage
   };
-  window.WMS_UI = { layout, table, esc, statusTag, state: () => state };
-  window.addEventListener("hashchange", () => { flash = null; navOpen = false; searchText = ""; whEdit = null; render(); });
+  window.WMS_UI = { layout, table, esc, statusTag, state: () => state, dangerAction, emptyHtml, confirmKey: () => confirmKey };
+  let revertingHash = false;
+  window.addEventListener("hashchange", () => {
+    if (revertingHash) { revertingHash = false; return; }
+    if (whEdit && formDirty()) {
+      revertingHash = true;
+      location.hash = lastHash || "#/warehouses";
+      flash = { text: "仓库表单有未保存内容。请先保存或取消。", err: true };
+      render();
+      return;
+    }
+    flash = null; navOpen = false; searchText = ""; whEdit = null; whErrors = {}; whDraft = null; confirmKey = ""; render();
+  });
   if (!location.hash) location.hash = "#/home";
   render();
 })();
