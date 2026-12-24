@@ -1,11 +1,11 @@
 (function () {
   const routes = [
     ["工作台", [["#/home", "作业看板"], ["#/coverage", "阶段范围"]]],
-    ["基础数据", [["#/warehouses", "仓库"], ["#/locations", "库区库位"], ["#/products", "产品档案"], ["#/dg", "DG属性"], ["#/oem", "客户标规则"], ["#/barcodes", "条码规则"]]],
-    ["包装匹配", [["#/materials", "包材库"], ["#/schemes", "包装方案"], ["#/scan", "扫码查包装"]]],
     ["入库", [["#/asn", "到货预约"], ["#/inbound", "入库单"], ["#/opening", "期初导入"]]],
     ["库存", [["#/inventory", "多维库存"], ["#/ledger", "库存流水"], ["#/adjust", "库存调整"]]],
-    ["审计", [["#/audit", "操作日志"]]]
+    ["审计", [["#/audit", "操作日志"]]],
+    ["包装匹配", [["#/materials", "包材库"], ["#/schemes", "包装方案"], ["#/scan", "扫码查包装"]]],
+    ["基础数据", [["#/warehouses", "仓库"], ["#/locations", "库区库位"], ["#/products", "产品档案"], ["#/dg", "DG属性"], ["#/oem", "客户标规则"], ["#/barcodes", "条码规则"]]]
   ];
 
   let state = WMS.load();
