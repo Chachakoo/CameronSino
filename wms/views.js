@@ -24,10 +24,17 @@
     ["包装匹配", ["WMS-0401", "WMS-0402", "WMS-0403", "WMS-0404", "WMS-0405", "WMS-0406", "WMS-0407", "WMS-0408"]],
     ["基础资料", ["WMS-0301", "WMS-0302", "WMS-0303", "WMS-0304", "WMS-0305", "WMS-0306", "WMS-0307", "WMS-0308", "WMS-0309", "WMS-0310"]]
   ];
+  const menuNames = {
+    "WMS-0301": "仓库",
+    "WMS-0302": "库区",
+    "WMS-0303": "库位",
+    "WMS-0304": "产品列表",
+    "WMS-0307": "多合一产品"
+  };
   window.WMS_LEGACY_HASH = legacy;
   window.WMS_ROUTES = groups.map(([name, ids]) => [name, ids.map((id) => {
     const f = WMS_FEATURES.find((x) => x.id === id);
-    return ["#/f/" + id, f.name];
+    return ["#/f/" + id, menuNames[id] || f.name];
   })]);
 
   function ui() { return window.WMS_UI; }
