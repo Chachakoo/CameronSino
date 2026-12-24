@@ -479,19 +479,15 @@ label .lbl { display: inline; }
 textarea.full { width: 100%; }
 .form-panel { margin-bottom: 16px; }
 .confirm-note { color: var(--bad); font-size: var(--text-xs); }
-.master-tabs { display: flex; gap: 6px; overflow-x: auto; margin-bottom: 12px; padding-bottom: 2px; }
-.master-tab { display: grid; gap: 2px; flex: 0 0 auto; text-align: left; padding: 8px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); cursor: pointer; }
-.master-tab b { font-size: 13px; }
-.master-tab span { color: var(--muted); font-size: 11px; }
-.master-tab.active { border-color: var(--brand); background: var(--brand-hl); color: var(--brand); }
-.master-grid { display: grid; grid-template-columns: 200px minmax(0, 1fr); gap: 12px; align-items: start; }
+.wh-switch { margin-bottom: 12px; }
+.master-grid { display: grid; grid-template-columns: 280px minmax(0, 1fr); gap: 12px; align-items: start; }
 .master-col { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 12px; max-height: calc(100dvh - 210px); overflow: auto; }
 .master-head { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
 .master-head h2 { margin: 0; }
 .master-head span { color: var(--muted); font-size: 12px; margin-right: auto; }
-.master-card { display: grid; gap: 2px; width: 100%; text-align: left; margin-bottom: 8px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); cursor: pointer; }
-.master-card b { font-size: 14px; }
-.master-card span, .master-card small { color: var(--muted); font-size: 12px; }
+.master-card { display: grid; gap: 4px; width: 100%; text-align: left; margin-bottom: 8px; padding: 12px 14px; border: 1px solid var(--line); border-radius: var(--radius-md); background: var(--surface); cursor: pointer; }
+.master-card b { font-size: var(--text-base); }
+.master-card span, .master-card small { color: var(--muted); font-size: var(--text-xs); }
 .master-card.active { border-color: var(--brand); background: var(--brand-hl); }
 .master-locs .table-wrap { margin-top: 8px; }
 .master-locs th, .master-locs td { padding: 8px 6px; font-size: 12px; }

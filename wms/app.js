@@ -311,9 +311,7 @@
       if (locUsageQ && locUsage(l) !== locUsageQ) return false;
       return true;
     });
-    const whTabs = state.warehouses.map((w) => `<button type="button" class="master-tab ${w.code === masterWh ? "active" : ""}" data-pick-wh="${esc(w.code)}">
-        <b>${esc(w.name)}</b><span>${esc(w.code)}${w.provisionalCode ? " · 暂定编码" : ""}</span>
-      </button>`).join("");
+    const whTabs = state.warehouses.map((w) => `<button type="button" class="tab ${w.code === masterWh ? "active" : ""}" role="tab" aria-selected="${w.code === masterWh ? "true" : "false"}" data-pick-wh="${esc(w.code)}">${esc(w.name)}${w.provisionalCode ? " · 暂定" : ""}</button>`).join("");
     const zoneCards = zones.map((z) => {
       const locCount = state.locations.filter((l) => l.zone === z.code).length;
       return `<button type="button" class="master-card ${z.code === masterZone ? "active" : ""}" data-pick-zone="${esc(z.code)}">
@@ -329,7 +327,7 @@
       ${dangerAction("删除", "loc:" + l.code, `data-loc-del="${esc(l.code)}"`)}</td>
     </tr>`);
     return layout(title, "上方切换仓库，左侧选择库区，右侧查看该库区的库位。库位码继续使用仓库编码-货架-层格。", `
-      <div class="master-tabs" role="tablist">${whTabs}</div>
+      <div class="list-card wh-switch"><div class="tabs" role="tablist">${whTabs}</div></div>
       <div class="master-grid">
         <section class="master-col"><div class="master-head"><h2>库区</h2><span>${zones.length} 个</span><button class="btn" data-add-zone>新增</button></div><label class="stack"><span class="lbl">库区名称<span class="req">*</span></span><input id="newZoneName" class="stack-input" placeholder="新库区名称" /></label>${zoneCards || emptyHtml("这个仓库还没有库区", "填写名称后点击新增。")}</section>
         <section class="master-col master-locs">
@@ -889,6 +887,8 @@
     bind();
     alignNumbers();
     scheduleFlashClear();
+    const activeWhTab = document.querySelector(".wh-switch .tab.active");
+    if (activeWhTab) activeWhTab.scrollIntoView({ inline: "nearest", block: "nearest" });
     if (whEdit) {
       captureWarehouseDraft();
       const first = $("#whCode") && !$("#whCode").disabled ? $("#whCode") : $("#whName");
