@@ -203,14 +203,9 @@
       if (locUsageQ && locUsage(l) !== locUsageQ) return false;
       return true;
     });
-    const whCards = state.warehouses.map((w) => {
-      const zoneCount = state.zones.filter((z) => z.wh === w.code).length;
-      const locCount = state.locations.filter((l) => l.wh === w.code).length;
-      return `<button type="button" class="master-card ${w.code === masterWh ? "active" : ""}" data-pick-wh="${esc(w.code)}">
+    const whTabs = state.warehouses.map((w) => `<button type="button" class="master-tab ${w.code === masterWh ? "active" : ""}" data-pick-wh="${esc(w.code)}">
         <b>${esc(w.name)}</b><span>${esc(w.code)}${w.provisionalCode ? " · 暂定编码" : ""}</span>
-        <small>${zoneCount} 个库区 · ${locCount} 个库位${w.eu ? " · EU" : ""}</small>
-      </button>`;
-    }).join("");
+      </button>`).join("");
     const zoneCards = zones.map((z) => {
       const locCount = state.locations.filter((l) => l.zone === z.code).length;
       return `<button type="button" class="master-card ${z.code === masterZone ? "active" : ""}" data-pick-zone="${esc(z.code)}">
@@ -225,9 +220,9 @@
       <button type="button" class="linkish" data-loc-toggle="${esc(l.code)}">${l.disabled ? "启用" : "停用"}</button>
       <button type="button" class="linkish bad" data-loc-del="${esc(l.code)}">删除</button></td>
     </tr>`);
-    return layout(title, "按仓库、库区、库位三级查看。点选仓库后显示该仓库区，再点库区查看库位。库位码继续使用仓库编码-货架-层格。", `
+    return layout(title, "上方切换仓库，左侧选择库区，右侧查看该库区的库位。库位码继续使用仓库编码-货架-层格。", `
+      <div class="master-tabs" role="tablist">${whTabs}</div>
       <div class="master-grid">
-        <section class="master-col"><div class="master-head"><h2>仓库</h2><span>${state.warehouses.length} 个</span></div>${whCards}</section>
         <section class="master-col"><div class="master-head"><h2>库区</h2><span>${zones.length} 个</span><button class="btn" data-add-zone>新增</button></div><input id="newZoneName" placeholder="新库区名称" style="width:100%;margin-bottom:8px" />${zoneCards || `<p class="muted">这个仓库还没有库区</p>`}</section>
         <section class="master-col master-locs">
           <div class="master-head"><h2>库位</h2><span>${locs.length} 个</span><button class="btn secondary" id="printLoc">打印库位码</button><button class="btn" data-add-loc>新增</button></div>
