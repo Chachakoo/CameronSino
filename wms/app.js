@@ -56,9 +56,9 @@
     return found ? found[0] : "工作台";
   }
   const GROUP_I18N = {
-    en: { 工作台: "Workbench", 入库: "Inbound", 库存: "Inventory", 贴标协同: "Labeling", 出库: "Outbound", 调拨头程: "Transfer", 异常售后: "Exceptions", DG合规: "DG", DPP: "DPP", 报表: "Reports", 系统集成: "Integration", 技术底座: "Platform", 包装匹配: "Packaging", 基础资料: "Master data" },
-    de: { 工作台: "Arbeitsplatz", 入库: "Wareneingang", 库存: "Bestand", 贴标协同: "Etikettierung", 出库: "Warenausgang", 调拨头程: "Umlagerung", 异常售后: "Ausnahmen", DG合规: "DG", DPP: "DPP", 报表: "Berichte", 系统集成: "Schnittstellen", 技术底座: "Plattform", 包装匹配: "Verpackung", 基础资料: "Stammdaten" },
-    pl: { 工作台: "Pulpit", 入库: "Przyjęcie", 库存: "Zapas", 贴标协同: "Etykiety", 出库: "Wydanie", 调拨头程: "Transfer", 异常售后: "Wyjątki", DG合规: "DG", DPP: "DPP", 报表: "Raporty", 系统集成: "Integracje", 技术底座: "Platforma", 包装匹配: "Pakowanie", 基础资料: "Dane podstawowe" }
+    en: { 工作台: "Workbench", 入库: "Inbound", 库存: "Inventory", 贴标协同: "Labeling", 出库: "Outbound", 调拨头程: "Transfer", 异常售后: "Exceptions", DG合规: "DG", DPP: "DPP", 报表: "Reports", 系统集成: "Integration", 包装匹配: "Packaging", 基础资料: "Master data" },
+    de: { 工作台: "Arbeitsplatz", 入库: "Wareneingang", 库存: "Bestand", 贴标协同: "Etikettierung", 出库: "Warenausgang", 调拨头程: "Umlagerung", 异常售后: "Ausnahmen", DG合规: "DG", DPP: "DPP", 报表: "Berichte", 系统集成: "Schnittstellen", 包装匹配: "Verpackung", 基础资料: "Stammdaten" },
+    pl: { 工作台: "Pulpit", 入库: "Przyjęcie", 库存: "Zapas", 贴标协同: "Etykiety", 出库: "Wydanie", 调拨头程: "Transfer", 异常售后: "Wyjątki", DG合规: "DG", DPP: "DPP", 报表: "Raporty", 系统集成: "Integracje", 包装匹配: "Pakowanie", 基础资料: "Dane podstawowe" }
   };
   function groupLabel(name) {
     const pack = GROUP_I18N[state.lang];
