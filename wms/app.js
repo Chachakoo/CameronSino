@@ -11,6 +11,12 @@
   let lastNavHash = null;
   let searchText = "";
   let asnTab = "";
+  let masterWh = "";
+  let masterZone = "";
+  let locCodeQ = "";
+  let invFocus = "";
+  let locKindQ = "";
+  let locUsageQ = "";
 
   const $ = (sel, root) => (root || document).querySelector(sel);
   function esc(v) {
@@ -171,25 +177,75 @@
       </div>`);
   }
 
-  function warehouses() {
-    return layout("仓库", "8 个仓库，含新建波兰仓。EU 仓标记为后续 DPP 强校验范围。", table(
-      ["编码", "名称", "国家", "时区", "EU", "PMC贴标", "地址", "启用模块"],
-      state.warehouses.map((w) => `<tr><td>${esc(w.code)}${w.provisionalCode ? " " + tag("暂定编码", "warn") : ""}</td><td>${esc(w.name)}</td><td>${esc(w.country)}</td><td>${esc(w.tz)}</td><td>${w.eu ? "是" : "否"}</td><td>${w.pmc ? "是" : "否"}</td><td>${esc(w.address)}</td><td>${esc(w.modules)}</td></tr>`)
-    ));
+  function zoneOf(code) { return state.zones.find((z) => z.code === code); }
+  function locKind(loc) { return loc.locType || (loc.type === "暂存位" ? "暂存位" : "货架"); }
+  function locUsage(loc) {
+    if (loc.usage) return loc.usage;
+    const zone = zoneOf(loc.zone);
+    if (zone && zone.type === "PCK") return "拣货库位";
+    if (zone && zone.type === "STO") return "存储库位";
+    return "暂存库位";
+  }
+  function stockAt(cell) {
+    return state.inventory.filter((r) => r.cell === cell).reduce((n, r) => n + r.qty, 0);
   }
 
-  function locations() {
-    const wh = state.currentWh;
-    const zones = state.zones.filter((z) => z.wh === wh);
-    const locs = state.locations.filter((l) => l.wh === wh);
-    return layout("库区库位", "库位沿用货架-层-格。美国仓和波兰仓已补示例库位。打印只生成预览，不连接标签机。", `
-      <div class="toolbar no-print"><button class="btn" id="printLoc">打印当前仓库位码</button></div>
-      <div class="section"><h2>库区</h2>
-      ${table(["库区编码", "类型", "名称"], zones.map((z) => `<tr><td>${esc(z.code)}</td><td>${esc(z.type)}</td><td>${esc(z.name)}</td></tr>`))}</div>
-      <div class="section"><h2>库位</h2>
-      ${table(["库位码", "库区", "类型", "容量", "拣货顺序"], locs.map((l) => `<tr><td>${esc(l.code)}</td><td>${esc(l.zone)}</td><td>${esc(l.type)}</td><td>${l.capacity}</td><td>${l.pickSeq}</td></tr>`))}</div>
+  function masterPage() {
+    const hash = location.hash || "";
+    const title = hash.includes("WMS-0302") ? "库区" : hash.includes("WMS-0303") || hash === "#/locations" ? "库位" : "仓库";
+    if (!masterWh || !state.warehouses.some((w) => w.code === masterWh)) masterWh = state.currentWh;
+    const zones = state.zones.filter((z) => z.wh === masterWh);
+    if (!masterZone || !zones.some((z) => z.code === masterZone)) masterZone = zones[0] ? zones[0].code : "";
+    const zone = zoneOf(masterZone);
+    const locs = state.locations.filter((l) => l.wh === masterWh && (!masterZone || l.zone === masterZone)).filter((l) => {
+      if (locCodeQ && !l.code.includes(locCodeQ)) return false;
+      if (locKindQ && locKind(l) !== locKindQ) return false;
+      if (locUsageQ && locUsage(l) !== locUsageQ) return false;
+      return true;
+    });
+    const whCards = state.warehouses.map((w) => {
+      const zoneCount = state.zones.filter((z) => z.wh === w.code).length;
+      const locCount = state.locations.filter((l) => l.wh === w.code).length;
+      return `<button type="button" class="master-card ${w.code === masterWh ? "active" : ""}" data-pick-wh="${esc(w.code)}">
+        <b>${esc(w.name)}</b><span>${esc(w.code)}${w.provisionalCode ? " · 暂定编码" : ""}</span>
+        <small>${zoneCount} 个库区 · ${locCount} 个库位${w.eu ? " · EU" : ""}</small>
+      </button>`;
+    }).join("");
+    const zoneCards = zones.map((z) => {
+      const locCount = state.locations.filter((l) => l.zone === z.code).length;
+      return `<button type="button" class="master-card ${z.code === masterZone ? "active" : ""}" data-pick-zone="${esc(z.code)}">
+        <b>${esc(z.name)}</b><span>${esc(z.code)}</span><small>${locCount} 个库位</small>
+      </button>`;
+    }).join("");
+    const rows = locs.map((l, idx) => `<tr>
+      <td>${idx + 1}</td><td>${esc(zoneOf(l.zone) ? zoneOf(l.zone).name : l.zone)}</td><td>${esc(l.code)}</td>
+      <td>${esc(locKind(l))}</td><td>${esc(locUsage(l))}</td><td>${esc(l.level)}</td><td>${esc(l.shelf)}</td><td>${esc(l.bin)}</td>
+      <td>${l.disabled ? "停用" : "启用"}</td>
+      <td class="ops"><button type="button" class="linkish" data-loc-stock="${esc(l.code)}">库存</button>
+      <button type="button" class="linkish" data-loc-toggle="${esc(l.code)}">${l.disabled ? "启用" : "停用"}</button>
+      <button type="button" class="linkish bad" data-loc-del="${esc(l.code)}">删除</button></td>
+    </tr>`);
+    return layout(title, "按仓库、库区、库位三级查看。点选仓库后显示该仓库区，再点库区查看库位。库位码继续使用仓库编码-货架-层格。", `
+      <div class="master-grid">
+        <section class="master-col"><div class="master-head"><h2>仓库</h2><span>${state.warehouses.length} 个</span></div>${whCards}</section>
+        <section class="master-col"><div class="master-head"><h2>库区</h2><span>${zones.length} 个</span><button class="btn" data-add-zone>新增</button></div><input id="newZoneName" placeholder="新库区名称" style="width:100%;margin-bottom:8px" />${zoneCards || `<p class="muted">这个仓库还没有库区</p>`}</section>
+        <section class="master-col master-locs">
+          <div class="master-head"><h2>库位</h2><span>${locs.length} 个</span><button class="btn secondary" id="printLoc">打印库位码</button><button class="btn" data-add-loc>新增</button></div>
+          <div class="toolbar">
+            <input id="locCodeQ" placeholder="库位编码" value="${esc(locCodeQ)}" />
+            <select id="locKindQ"><option value="">库位类型</option>${["货架", "暂存位"].map((v) => `<option ${locKindQ === v ? "selected" : ""}>${v}</option>`).join("")}</select>
+            <select id="locUsageQ"><option value="">使用方式</option>${["存储库位", "拣货库位", "暂存库位"].map((v) => `<option ${locUsageQ === v ? "selected" : ""}>${v}</option>`).join("")}</select>
+            <button class="btn" id="locFilter">查询</button>
+          </div>
+          ${zone ? `<p class="muted">当前：${esc(whName(masterWh))} / ${esc(zone.name)}</p>` : ""}
+          ${table(["序号", "所属库区", "库位编码", "库位类型", "使用方式", "层", "货架", "格号", "状态", "操作"], rows)}
+        </section>
+      </div>
     `);
   }
+
+  function warehouses() { return masterPage(); }
+  function locations() { return masterPage(); }
 
   function products() {
     return layout("产品档案", "型号来自示例主数据。仓储属性包括尺寸、重量、电池参数和默认包装方案。CS-EFT822SL 的尺寸重量取自此前只读看到的产品详情，其余型号是包装设计里的演示尺寸。", table(
@@ -307,7 +363,8 @@
   }
 
   function inventory() {
-    const q = ($("#invQ") && $("#invQ").value.trim()) || "";
+    const q = ($("#invQ") && $("#invQ").value.trim()) || invFocus;
+    invFocus = "";
     const status = ($("#invStatus") && $("#invStatus").value) || "";
     const rows = state.inventory.filter((r) => r.wh === state.currentWh)
       .filter((r) => !q || r.sku.includes(q) || r.cell.includes(q) || r.batch.includes(q))
@@ -412,6 +469,69 @@
     });
     const printLoc = $("#printLoc");
     if (printLoc) printLoc.onclick = () => window.print();
+    document.querySelectorAll("[data-pick-wh]").forEach((btn) => {
+      btn.onclick = () => { masterWh = btn.dataset.pickWh; masterZone = ""; locCodeQ = ""; locKindQ = ""; locUsageQ = ""; render(); };
+    });
+    document.querySelectorAll("[data-pick-zone]").forEach((btn) => {
+      btn.onclick = () => { masterZone = btn.dataset.pickZone; locCodeQ = ""; locKindQ = ""; locUsageQ = ""; render(); };
+    });
+    const locFilter = $("#locFilter");
+    if (locFilter) locFilter.onclick = () => {
+      locCodeQ = $("#locCodeQ").value.trim();
+      locKindQ = $("#locKindQ").value;
+      locUsageQ = $("#locUsageQ").value;
+      render();
+    };
+    const addZone = $("[data-add-zone]");
+    if (addZone) addZone.onclick = () => run(() => {
+      const name = ($("#newZoneName") && $("#newZoneName").value.trim()) || "";
+      if (!name) throw new Error("请填写库区名称");
+      let n = 1;
+      let code = "Z" + n;
+      while (state.zones.some((z) => z.code === masterWh + "-" + code)) { n += 1; code = "Z" + n; }
+      state.zones.push({ code: masterWh + "-" + code, wh: masterWh, type: code, name });
+      masterZone = masterWh + "-" + code;
+      WMS.audit(state, "新增库区", masterZone, "", masterWh);
+    }, "库区已新增");
+    const addLoc = $("[data-add-loc]");
+    if (addLoc) addLoc.onclick = () => run(() => {
+      if (!masterZone) throw new Error("请先选择库区");
+      const zone = zoneOf(masterZone);
+      const shelf = "02";
+      const level = "A";
+      let n = 1;
+      let code = masterWh + "-" + shelf + "-" + level + n;
+      while (state.locations.some((l) => l.code === code)) {
+        n += 1;
+        code = masterWh + "-" + shelf + "-" + level + n;
+      }
+      const bin = String(n);
+      state.locations.push({ code, wh: masterWh, zone: masterZone, shelf, level, bin, type: zone && zone.type === "PCK" ? "散件位" : "整箱位", locType: "货架", usage: zone && zone.type === "PCK" ? "拣货库位" : "存储库位", capacity: 20, pickSeq: 20, disabled: false });
+      WMS.audit(state, "新增库位", code, "", masterZone);
+    }, "库位已新增");
+    document.querySelectorAll("[data-loc-toggle]").forEach((btn) => {
+      btn.onclick = () => run(() => {
+        const loc = state.locations.find((l) => l.code === btn.dataset.locToggle);
+        if (!loc) throw new Error("库位不存在");
+        loc.disabled = !loc.disabled;
+        WMS.audit(state, loc.disabled ? "停用库位" : "启用库位", loc.code, "", loc.disabled ? "停用" : "启用");
+      }, "库位状态已更新");
+    });
+    document.querySelectorAll("[data-loc-del]").forEach((btn) => {
+      btn.onclick = () => run(() => {
+        const code = btn.dataset.locDel;
+        if (stockAt(code) > 0) throw new Error("库位上还有库存，不能删除");
+        state.locations = state.locations.filter((l) => l.code !== code);
+        WMS.audit(state, "删除库位", code, "", "已删除");
+      }, "库位已删除");
+    });
+    document.querySelectorAll("[data-loc-stock]").forEach((btn) => {
+      btn.onclick = () => {
+        invFocus = btn.dataset.locStock;
+        if (masterWh) state.currentWh = masterWh;
+        location.hash = "#/f/WMS-0601";
+      };
+    });
     const recommend = $("#recommend");
     if (recommend) recommend.onclick = () => run(() => WMS.recommendScheme(state, $("#recSku").value), "已生成待审核方案");
     document.querySelectorAll("[data-approve-scheme]").forEach((btn) => {

@@ -429,6 +429,20 @@ label.stack, .form-grid label { display: grid; gap: 4px; font-size: 12px; color:
 .pda-head { background: #0b7a55; color: #fff; padding: 12px 14px; font-weight: 700; display: flex; justify-content: space-between; }
 .pda-body { padding: 12px; display: grid; gap: 8px; }
 .pda-card { background: #fff; border-radius: 8px; padding: 10px 12px; }
+.master-grid { display: grid; grid-template-columns: 188px 188px minmax(0, 1fr); gap: 12px; align-items: start; }
+.master-col { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 12px; max-height: calc(100dvh - 210px); overflow: auto; }
+.master-head { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
+.master-head h2 { margin: 0; }
+.master-head span { color: var(--muted); font-size: 12px; margin-right: auto; }
+.master-card { display: grid; gap: 2px; width: 100%; text-align: left; margin-bottom: 8px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 8px; background: #fff; cursor: pointer; }
+.master-card b { font-size: 14px; }
+.master-card span, .master-card small { color: var(--muted); font-size: 12px; }
+.master-card.active { border-color: var(--brand); background: var(--brand-hl); }
+.master-locs .table-wrap { margin-top: 8px; }
+.master-locs th, .master-locs td { padding: 8px 6px; font-size: 12px; }
+.master-locs .ops { white-space: nowrap; flex-wrap: nowrap; }
+.master-locs .linkish { background: none; border: 0; padding: 0; color: var(--brand); }
+.master-locs .linkish.bad { color: #b42318; }
 
 @media (max-width: 1200px) {
   .cards, .kpis { grid-template-columns: repeat(3, minmax(0, 1fr)); }
@@ -449,7 +463,8 @@ label.stack, .form-grid label { display: grid; gap: 4px; font-size: 12px; color:
   }
   .sidebar.open { transform: none; }
   .main { padding: 16px 12px 32px; }
-  .cards, .kpis, .split, .pack, .pack-layers, .hero, .hero .stats { grid-template-columns: 1fr; }
+  .cards, .kpis, .split, .pack, .pack-layers, .hero, .hero .stats, .master-grid { grid-template-columns: 1fr; }
+  .master-col { max-height: none; }
 }
 @media print {
   .topbar, .sidebar, .toolbar, .no-print, .tabs { display: none !important; }
