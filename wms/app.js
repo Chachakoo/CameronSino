@@ -267,7 +267,7 @@
   }
 
   function materials() {
-    return layout("包材库", "四级包材中的产品盒、小包装盒和大外箱。尺寸来自包装设计页的演示数据，上线前要以实测为准。", table(
+    return layout("包材", "四级包材中的产品盒、小包装盒和大外箱。尺寸来自包装设计页的演示数据，上线前要以实测为准。", table(
       ["编码", "层级", "名称", "内尺寸 mm", "自重 g", "承重 kg", "物料仓库位"],
       state.materials.map((m) => `<tr><td>${esc(m.code)}</td><td>${esc(m.level)}</td><td>${esc(m.name)}</td><td>${m.l}×${m.w}×${m.h}</td><td>${m.tareG}</td><td>${m.loadKg}</td><td>${esc(m.cell)}</td></tr>`)
     ));
