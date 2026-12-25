@@ -1,8 +1,5 @@
 (function () {
-  const routes = (window.WMS_ROUTES || []).map(([name, items]) => {
-    if (name === "工作台") return [name, items.concat([["#/coverage", "功能清单"]])];
-    return [name, items];
-  });
+  const routes = window.WMS_ROUTES || [];
 
   let state = WMS.load();
   let flash = null;
@@ -55,12 +52,12 @@
   }
   function groupOf(hash) {
     const found = routes.find(([, items]) => items.some(([href]) => navMatch(hash, href)));
-    return found ? found[0] : "工作台";
+    return found ? found[0] : "作业看板";
   }
   const GROUP_I18N = {
-    en: { 工作台: "Workbench", 入库: "Inbound", 库存: "Inventory", 贴标协同: "Labeling", 出库: "Outbound", 调拨头程: "Transfer", 异常售后: "Exceptions", DG合规: "DG", DPP: "DPP", 报表: "Reports", 系统集成: "Integration", 包装匹配: "Packaging", 基础资料: "Master data" },
-    de: { 工作台: "Arbeitsplatz", 入库: "Wareneingang", 库存: "Bestand", 贴标协同: "Etikettierung", 出库: "Warenausgang", 调拨头程: "Umlagerung", 异常售后: "Ausnahmen", DG合规: "DG", DPP: "DPP", 报表: "Berichte", 系统集成: "Schnittstellen", 包装匹配: "Verpackung", 基础资料: "Stammdaten" },
-    pl: { 工作台: "Pulpit", 入库: "Przyjęcie", 库存: "Zapas", 贴标协同: "Etykiety", 出库: "Wydanie", 调拨头程: "Transfer", 异常售后: "Wyjątki", DG合规: "DG", DPP: "DPP", 报表: "Raporty", 系统集成: "Integracje", 包装匹配: "Pakowanie", 基础资料: "Dane podstawowe" }
+    en: { 作业看板: "Dashboard", 入库管理: "Inbound", 库存管理: "Inventory", 出库管理: "Outbound", 调拨管理: "Transfer", 品质处理: "Quality", 报表中心: "Reports", 基础资料: "Master data" },
+    de: { 作业看板: "Übersicht", 入库管理: "Wareneingang", 库存管理: "Bestand", 出库管理: "Warenausgang", 调拨管理: "Umlagerung", 品质处理: "Qualität", 报表中心: "Berichte", 基础资料: "Stammdaten" },
+    pl: { 作业看板: "Pulpit", 入库管理: "Przyjęcie", 库存管理: "Zapas", 出库管理: "Wydanie", 调拨管理: "Transfer", 品质处理: "Jakość", 报表中心: "Raporty", 基础资料: "Dane podstawowe" }
   };
   function groupLabel(name) {
     const pack = GROUP_I18N[state.lang];
@@ -173,6 +170,12 @@
       fn();
       saveAndRender(okText || "已完成");
     } catch (err) {
+      if (String(err.message || "").indexOf("SAVE_WARN:") === 0) {
+        saveAndRender(err.message.slice(10));
+        flash = { text: err.message.slice(10), err: true };
+        render();
+        return;
+      }
       flash = { text: err.message, err: true };
       render();
     }
@@ -190,7 +193,7 @@
       <div class="nav-group ${openGroups.has(group) ? "open" : ""}">
         <button class="nav-l1" type="button" data-group="${esc(group)}" aria-expanded="${openGroups.has(group) ? "true" : "false"}"><span>${esc(groupLabel(group))}</span><span class="chev" aria-hidden="true"></span></button>
         <div class="nav-children">
-          ${items.map(([href, label]) => `<a href="${href}" class="nav-l3 ${navMatch(hash, href) ? "active" : ""}">${label}</a>`).join("")}
+          ${items.subgroups ? items.subgroups.map(([sub, subItems]) => `<div class="nav-sub">${esc(sub)}</div>${subItems.map(([href, label]) => `<a href="${href}" class="nav-l3 ${navMatch(hash, href) ? "active" : ""}">${label}</a>`).join("")}`).join("") : items.map(([href, label]) => `<a href="${href}" class="nav-l3 ${navMatch(hash, href) ? "active" : ""}">${label}</a>`).join("")}
         </div>
       </div>`).join("");
     const hits = searchText.trim() ? routes.flatMap(([group, items]) => items.filter(([, label]) => label.includes(searchText.trim()) || group.includes(searchText.trim())).map(([href, label]) => [href, label, group])) : [];
@@ -221,8 +224,7 @@
           <div class="page-head">
             <div>
               <h1>${esc(title)}</h1>
-              <p class="lead">${lead}</p>
-              <div class="tags"><span class="tag ver">功能清单</span><span class="tag">示例数据</span></div>
+              ${lead ? `<p class="lead">${lead}</p>` : ""}
             </div>
           </div>
           ${flash ? `<div class="flash ${flash.err ? "err" : ""}">${esc(flash.text)}</div>` : ""}
@@ -630,7 +632,7 @@
   function bind() {
     $("#wh").onchange = (e) => { state.currentWh = e.target.value; saveAndRender(); };
     $("#user").onchange = (e) => { state.currentUserId = e.target.value; saveAndRender(); };
-    $("#reset").onclick = () => { state = WMS.reset(); whEdit = null; flash = { text: "已恢复示例数据" }; render(); };
+    $("#reset").onclick = () => { state = WMS.reset(); whEdit = null; if (window.WMS_MASTER_RESET) window.WMS_MASTER_RESET(); if (window.WMS_STOCK_RESET) window.WMS_STOCK_RESET(); if (window.WMS_FLOW_RESET) window.WMS_FLOW_RESET(); flash = { text: "已恢复示例数据" }; render(); };
     const menuBtn = $("#menuBtn");
     if (menuBtn) menuBtn.onclick = () => { navOpen = !navOpen; render(); };
     document.querySelectorAll("[data-group]").forEach((btn) => {
@@ -881,6 +883,28 @@
       save: () => saveAndRender("已保存"),
       fail: (message) => { flash = { text: message, err: true }; render(); }
     });
+    if (window.WMS_MASTER_BIND) window.WMS_MASTER_BIND({
+      state: () => state,
+      run,
+      render,
+      save: (text) => saveAndRender(text || "已保存"),
+      fail: (message) => { flash = { text: message, err: true }; render(); },
+      ask: askConfirm
+    });
+    if (window.WMS_STOCK_BIND) window.WMS_STOCK_BIND({
+      state: () => state,
+      run,
+      render,
+      save: (text) => saveAndRender(text || "已保存"),
+      fail: (message) => { flash = { text: message, err: true }; render(); }
+    });
+    if (window.WMS_FLOW_BIND) window.WMS_FLOW_BIND({
+      state: () => state,
+      run,
+      render,
+      save: (text) => saveAndRender(text || "已保存"),
+      fail: (message) => { flash = { text: message, err: true }; render(); }
+    });
     document.querySelectorAll(".filters input, .toolbar input, #locCodeQ").forEach((input) => {
       input.onkeydown = (ev) => {
         if (ev.key !== "Enter") return;
@@ -949,7 +973,7 @@
       render();
       return;
     }
-    flash = null; navOpen = false; searchText = ""; whEdit = null; whErrors = {}; whDraft = null; confirmKey = ""; render();
+    flash = null; navOpen = false; searchText = ""; whEdit = null; whErrors = {}; whDraft = null; confirmKey = ""; if (window.WMS_MASTER_RESET) window.WMS_MASTER_RESET(); if (window.WMS_STOCK_RESET) window.WMS_STOCK_RESET(); if (window.WMS_FLOW_RESET) window.WMS_FLOW_RESET(); render();
   });
   if (!location.hash) location.hash = "#/home";
   render();

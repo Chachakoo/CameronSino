@@ -1,47 +1,76 @@
 (function () {
   const legacy = {
     "WMS-0106": "#/audit", "WMS-0201": "#/home",
-    "WMS-0301": "#/warehouses", "WMS-0302": "#/locations", "WMS-0303": "#/locations",
     "WMS-0304": "#/products", "WMS-0306": "#/oem", "WMS-0309": "#/dg",
-    "WMS-0401": "#/materials", "WMS-0402": "#/schemes", "WMS-0403": "#/schemes", "WMS-0405": "#/scan",
+    "WMS-0403": "#/schemes", "WMS-0405": "#/scan",
     "WMS-0501": "#/asn", "WMS-0502": "#/asn", "WMS-0503": "#/asn", "WMS-0504": "#/asn", "WMS-0505": "#/asn",
-    "WMS-0506": "#/inbound", "WMS-0509": "#/opening",
-    "WMS-0601": "#/inventory", "WMS-0603": "#/ledger", "WMS-0608": "#/adjust"
+    "WMS-0506": "#/inbound", "WMS-0509": "#/opening"
   };
   const groups = [
-    ["工作台", ["WMS-0201", "WMS-0202", "WMS-0203", "WMS-0204"]],
-    ["入库", ["WMS-0501", "WMS-0502", "WMS-0503", "WMS-0504", "WMS-0505", "WMS-0506", "WMS-0507", "WMS-0508", "WMS-0509"]],
-    ["库存", ["WMS-0601", "WMS-0602", "WMS-0603", "WMS-0604", "WMS-0605", "WMS-0606", "WMS-0607", "WMS-0608", "WMS-0609"]],
-    ["贴标协同", ["WMS-0701", "WMS-0702", "WMS-0703", "WMS-0704", "WMS-0705", "WMS-0706", "WMS-0707"]],
-    ["出库", ["WMS-0801", "WMS-0802", "WMS-0803", "WMS-0804", "WMS-0805", "WMS-0806", "WMS-0807", "WMS-0808", "WMS-0809", "WMS-0810", "WMS-0811", "WMS-0812", "WMS-0813", "WMS-0814", "WMS-0815", "WMS-0816", "WMS-0817"]],
-    ["调拨头程", ["WMS-0901", "WMS-0902", "WMS-0903", "WMS-0904", "WMS-0905"]],
-    ["异常售后", ["WMS-1001", "WMS-1002", "WMS-1003", "WMS-1004", "WMS-1005", "WMS-1006"]],
-    ["DG合规", ["WMS-1101", "WMS-1102", "WMS-1103"]],
-    ["DPP", ["WMS-1201", "WMS-1202", "WMS-1203", "WMS-1204", "WMS-1205"]],
-    ["报表", ["WMS-1301", "WMS-1302", "WMS-1303", "WMS-1304", "WMS-1305"]],
-    ["系统集成", ["WMS-1401", "WMS-1402", "WMS-1403", "WMS-1404", "WMS-1405", "WMS-1406"]],
-    ["包装匹配", ["WMS-0402", "WMS-0403", "WMS-0404", "WMS-0405", "WMS-0406", "WMS-0407", "WMS-0408"]],
-    ["基础资料", ["WMS-0301", "WMS-0302", "WMS-0303", "WMS-0304", "WMS-0401", "WMS-0305", "WMS-0306", "WMS-0307", "WMS-0309", "WMS-0310"]]
+    ["库存管理", ["WMS-0601", "WMS-0602", "WMS-0603", "WMS-0606", "WMS-0608", "WMS-0605", "WMS-0607", "WMS-0604", "WMS-0610"]],
+    ["入库管理", ["WMS-0506", "WMS-0501", "WMS-0507"]],
+    ["出库管理", ["WMS-0820", "WMS-0821", "WMS-0822"]],
+    ["调拨管理", ["WMS-0901", "WMS-0902", "WMS-0904", "WMS-0903"]],
+    ["品质处理", ["WMS-1003", "WMS-1004"]],
+    ["报表中心", ["WMS-1301", "WMS-1302", "WMS-1303", "WMS-1304", "WMS-1305"]],
+    ["基础资料", {
+      subgroups: [
+        ["仓储管理", ["WMS-0301", "WMS-0302", "WMS-0303", "WMS-0311"]],
+        ["包材管理", ["WMS-0401", "WMS-0402"]]
+      ]
+    }]
   ];
   const menuNames = {
-    "WMS-0301": "仓库",
-    "WMS-0302": "库区",
-    "WMS-0303": "库位",
-    "WMS-0304": "产品列表",
-    "WMS-0401": "包材",
-    "WMS-0307": "多合一产品"
+    "WMS-0301": "仓库管理",
+    "WMS-0302": "库区管理",
+    "WMS-0303": "库位管理",
+    "WMS-0311": "仓储结构总览",
+    "WMS-0401": "包材档案",
+    "WMS-0402": "包材方案",
+    "WMS-0501": "采购入库",
+    "WMS-0506": "成品入库",
+    "WMS-0507": "退货入库",
+    "WMS-0601": "库存查询",
+    "WMS-0602": "箱库存",
+    "WMS-0603": "库存流水",
+    "WMS-0604": "移库管理",
+    "WMS-0605": "库存冻结",
+    "WMS-0606": "库存盘点",
+    "WMS-0607": "库存预警",
+    "WMS-0608": "库存调整",
+    "WMS-0610": "在途库存",
+    "WMS-0820": "销售出库",
+    "WMS-0821": "生产领料出库",
+    "WMS-0822": "其他出库",
+    "WMS-0901": "调拨单管理",
+    "WMS-0902": "调拨出库",
+    "WMS-0903": "调拨在途跟踪",
+    "WMS-0904": "调拨入库",
+    "WMS-1003": "不良品管理",
+    "WMS-1004": "供应商退货出库",
+    "WMS-1301": "库存报表",
+    "WMS-1302": "入库报表",
+    "WMS-1303": "出库报表",
+    "WMS-1304": "库存流水报表",
+    "WMS-1305": "仓库作业统计"
   };
-  window.WMS_LEGACY_HASH = legacy;
-  window.WMS_ROUTES = groups.map(([name, ids]) => [name, ids.map((id) => {
+  function routeItem(id) {
     const f = WMS_FEATURES.find((x) => x.id === id);
     return ["#/f/" + id, menuNames[id] || f.name];
-  })]);
+  }
+  window.WMS_LEGACY_HASH = legacy;
+  window.WMS_ROUTES = groups.map(([name, spec]) => {
+    if (Array.isArray(spec)) return [name, spec.map(routeItem)];
+    const items = spec.subgroups.flatMap(([, ids]) => ids.map(routeItem));
+    items.subgroups = spec.subgroups.map(([sub, ids]) => [sub, ids.map(routeItem)]);
+    return [name, items];
+  });
 
   function ui() { return window.WMS_UI; }
   function feat(id) { return WMS_FEATURES.find((x) => x.id === id); }
   function head(id, body) {
     const f = feat(id);
-    return ui().layout(f.name, f.desc, `<div class="tags page-tags"><span class="tag ${f.priority === "P0" ? "bad" : f.priority === "P1" ? "warn" : "ok"}">${f.priority}</span><span class="tag">${ui().esc(f.end)}</span><span class="tag ver">${ui().esc(f.version)}</span><span class="tag">${ui().esc(f.id)}</span></div>` + body);
+    return ui().layout(f.name, "", body);
   }
   function btn(label, op, extra) { return `<button type="button" class="btn" data-op="${op}" ${extra || ""}>${label}</button>`; }
   function opBtn(label, op, extra, bad) { return `<button type="button" class="linkish${bad ? " bad" : ""}" data-op="${op}" ${extra || ""}>${label}</button>`; }

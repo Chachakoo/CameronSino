@@ -18,11 +18,11 @@
       { code: "PDA-07", kind: "PDA", spec: "斑马", wh: "WH755", printer: "PRN-LBL-01" }
     ];
     state.materialStock = [
-      { code: "PB-C18", wh: "WH755M", qty: 860, safety: 200 },
-      { code: "SB-50", wh: "WH755M", qty: 140, safety: 80 },
-      { code: "CT-A", wh: "WH755M", qty: 36, safety: 20 },
-      { code: "LBL-CS", wh: "WH755T", qty: 500, safety: 120 },
-      { code: "LBL-DPP", wh: "WH755T", qty: 500, safety: 120 }
+      { code: "PB-C18", wh: "WH755", qty: 860, safety: 200 },
+      { code: "SB-50", wh: "WH755", qty: 140, safety: 80 },
+      { code: "CT-A", wh: "WH755", qty: 36, safety: 20 },
+      { code: "LBL-CS", wh: "WH755", qty: 500, safety: 120 },
+      { code: "LBL-DPP", wh: "WH755", qty: 500, safety: 120 }
     ];
     state.materialIssues = [];
     state.cartons = [
@@ -85,7 +85,7 @@
       { time: "2026-12-23T01:30:00Z", system: "DPP", direction: "下发", doc: "码段 CS18650-000101", status: "示例成功", payload: "德国仓存量补码示例" }
     ];
     state.migration = { status: "待对账", rows: [
-      { item: "仓库", old: 7, next: 7, note: "按当前示例维护 7 个仓库" },
+      { item: "仓库", old: 8, next: 5, note: "按当前示例维护深圳1仓、深圳2仓、香港仓、美国仓、德国仓" },
       { item: "库存行", old: 18264, next: 18264, note: "示例对账，未连接生产库" },
       { item: "产品型号", old: 20000, next: 20000, note: "示例对账" }
     ]};

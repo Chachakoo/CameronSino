@@ -334,6 +334,10 @@
   }
 
   function createTransfer(state, to, sku, qty) {
+    if (window.WMS_MASTER) {
+      window.WMS_MASTER.assertWhActive(state, state.currentWh);
+      window.WMS_MASTER.assertWhActive(state, to);
+    }
     if (state.currentWh !== "WH755") throw new Error("只有深圳1仓已贴标成品可调往海外仓");
     product(state, sku);
     const id = "TR-" + String(state.transfers.length + 1).padStart(2, "0") + Date.now().toString().slice(-4);
@@ -350,7 +354,7 @@
     WMS.audit(state, "调拨对账", id, String(doc.qty), String(qty));
   }
 
-  function transferAdvance(state, id, carton) {
+  function transferAdvance(state, id, carton, received) {
     const doc = state.transfers.find((x) => x.id === id);
     if (!doc) throw new Error("调拨单不存在");
     if (doc.status === "待出库") {
@@ -369,12 +373,173 @@
       if (carton && !doc.cartons.includes(carton)) throw new Error("箱号不属于这张调拨单");
       const row = state.inventory.find((r) => r.wh === doc.to && r.batch === "TR-" + doc.id && r.status === "in_transit");
       if (!row) throw new Error("没有在途库存");
+      const qty = received == null || received === "" ? doc.qty : Number(received);
+      if (!qty || qty <= 0) throw new Error("签收数量必须大于 0");
+      if (qty > doc.qty) throw new Error("签收数量不能大于调出数量");
       WMS.removeStock(state, row, row.qty, "调拨签收", doc.id);
-      WMS.addStock(state, { wh: doc.to, zone: doc.to + "-STO", cell: doc.to + "-01-A1", sku: doc.sku, batch: "TR-" + doc.id, status: "available", qty: doc.qty }, "调拨上架", doc.id);
+      WMS.addStock(state, { wh: doc.to, zone: doc.to + "-STO", cell: doc.to + "-01-A1", sku: doc.sku, batch: "TR-" + doc.id, status: "available", qty }, "调拨上架", doc.id);
       doc.status = "已完成";
-      doc.received = doc.qty;
+      doc.received = qty;
+      recordTransferDiff(state, id, qty);
     } else throw new Error("调拨单已完成");
     WMS.audit(state, "调拨作业", id, "", doc.status + "/" + doc.node);
+  }
+
+  function salesStep(status) {
+    return {
+      待组波: "待拣货", 待拣货: "待拣货", 待贴标: "待拣货",
+      待QC: "待复核", 待复核: "待复核",
+      待装箱: "待出库确认", 待称重: "待出库确认",
+      待交接: "待交接", 待发运: "待交接",
+      已出库: "已出库", 已取消: "已取消", 待回库: "待回库"
+    }[status] || status;
+  }
+
+  function salesOrder(state, type, id) {
+    if (type === "B2B") return state.b2b.find((x) => x.id === id);
+    if (type === "B2D") return state.b2d.find((x) => x.id === id);
+    if (type === "FBA") return state.fba.find((x) => x.id === id);
+    return null;
+  }
+
+  function salesAdvance(state, type, id, payload) {
+    const scanned = String((payload && payload.scanned) || "").trim();
+    const weight = payload && payload.weight;
+    const doc = salesOrder(state, type, id);
+    if (!doc) throw new Error("销售出库单不存在");
+    if (doc.status === "已出库" || doc.status === "已取消") throw new Error("出库单已完成");
+    const step = salesStep(doc.status);
+    if (step === "待拣货") {
+      if (type === "B2D" && doc.status === "待组波") doc.wave = doc.wave || "WV-SALES";
+      if (type === "FBA" && !doc.fnsku) throw new Error("FBA 货件缺少 FNSKU");
+      doc.status = type === "B2B" ? "待QC" : type === "FBA" ? "待装箱" : "待复核";
+      if (type === "FBA") doc.status = "待复核";
+    } else if (step === "待复核") {
+      if (!scanned) throw new Error("出库复核必须扫描商品或 DPP 码");
+      const dppHit = state.dppCodes.find((c) => c.code === scanned && (c.status === "已绑定" || c.status === "已出库"));
+      if (type === "FBA" && scanned !== doc.fnsku && scanned !== doc.sku && !dppHit) throw new Error("FNSKU 或型号与货件不一致");
+      if (type !== "FBA" && scanned !== doc.sku && !dppHit) throw new Error("复核商品与订单不一致");
+      const dest = doc.dest || (type === "FBA" && String(doc.fc || "").indexOf("DTM") === 0 ? "DE" : doc.dest);
+      let guardScan = scanned;
+      if (euNeedsCode(state, doc.wh, dest) && !(dppHit && dppHit.status === "已绑定")) {
+        const auto = state.dppCodes.find((c) => c.sku === doc.sku && c.status === "已绑定" && (!c.wh || c.wh === doc.wh));
+        if (!auto) throw new Error("发往欧盟必须扫描已绑定的 DPP 码");
+        guardScan = auto.code;
+      }
+      const guardDoc = Object.assign({}, doc, { scanned: guardScan, dest });
+      shipGuard(state, guardDoc);
+      doc.scanned = scanned;
+      doc.review = { dg: true, dpp: true, user: user(state).name, time: WMS.now() };
+      doc.status = type === "B2B" ? "待装箱" : type === "B2D" ? "待称重" : "待装箱";
+    } else if (step === "待出库确认") {
+      if (type === "B2D") {
+        const p = product(state, doc.sku);
+        const expect = p.netG * doc.qty;
+        const actual = Number(weight || expect);
+        if (Math.abs(actual - expect) / expect > 0.05) throw new Error("称重差异超过 5%");
+        doc.weight = actual;
+        doc.status = "待交接";
+      } else {
+        const scheme = WMS.schemeOf(state, doc.sku);
+        if (!scheme) throw new Error("没有已审核包装方案");
+        const plan = WMS.cartonPlan(scheme, doc.qty);
+        if (type === "FBA") {
+          const box = state.materials.find((m) => m.code === scheme.l3);
+          const p = product(state, doc.sku);
+          const w = (plan.perBox * p.netG + box.tareG) / 1000;
+          const side = Math.max(box.l, box.w, box.h) / 10;
+          if (w > 23 || side > 63.5) throw new Error("超过 FBA 单箱 23kg 或单边 63.5cm");
+          doc.plan = { ...plan, weight: w, side };
+          doc.status = "待发运";
+        } else {
+          doc.plan = plan;
+          doc.status = "待交接";
+        }
+      }
+    } else if (step === "待交接") {
+      deductAvailable(state, doc.wh, doc.sku, doc.qty, type + "出库", doc.id);
+      doc.status = "已出库";
+      logIface(state, "TMS", "回写", doc.id, "出库交接完成");
+      logIface(state, "ERP", "回写", doc.id, "出库完成");
+    } else throw new Error("当前状态不能继续");
+    WMS.audit(state, "销售出库", id, type, salesStep(doc.status));
+  }
+
+  function confirmFgIn(state, id) {
+    const doc = (state.fgIns || []).find((x) => x.id === id);
+    if (!doc || doc.status !== "待入库") throw new Error("成品入库单不能确认");
+    const loc = (state.locations || []).find((l) => l.code === doc.cell && l.wh === (doc.wh || "WH755"));
+    if (!loc) throw new Error("上架库位不存在");
+    WMS.addStock(state, { wh: loc.wh, zone: loc.zone, cell: loc.code, sku: doc.sku, batch: "FG-" + doc.id, status: "available", qty: doc.qty }, "贴标成品入库", doc.id);
+    if (doc.carton) {
+      state.cartons.unshift({ id: doc.carton, wh: loc.wh, zone: loc.zone, cell: loc.code, sku: doc.sku, qty: doc.qty, batch: "FG-" + doc.id, scheme: (state.products.find((p) => p.sku === doc.sku) || {}).scheme || "", schemeVer: 1, status: "在库", lines: [{ sku: doc.sku, batch: "FG-" + doc.id, qty: doc.qty }] });
+    }
+    doc.status = "已完成";
+    doc.user = user(state).name;
+    doc.time = WMS.now();
+    WMS.audit(state, "成品入库", doc.id, "待入库", "已完成");
+  }
+
+  function createFgIn(state, form) {
+    const sku = String(form.sku || "").trim();
+    const qty = Number(form.qty);
+    const cell = String(form.cell || "").trim();
+    if (!sku) throw new Error("请选择型号");
+    if (!qty || qty <= 0) throw new Error("数量必须大于 0");
+    if (!cell) throw new Error("请选择库位");
+    product(state, sku);
+    const id = "FG-" + Date.now().toString().slice(-8);
+    state.fgIns = state.fgIns || [];
+    state.fgIns.unshift({ id, sku, qty, carton: String(form.carton || "").trim(), cell, status: "待入库", source: String(form.source || "成品入库"), user: "", time: "", wh: form.wh || state.currentWh });
+    WMS.audit(state, "新增成品入库", id, "", sku);
+    return id;
+  }
+
+  function shipProdOut(state, id) {
+    const doc = (state.prodOuts || []).find((x) => x.id === id);
+    if (!doc || doc.status !== "待出库") throw new Error("生产领料单不能出库");
+    if (doc.kind === "包材领料") {
+      const row = (state.materialStock || []).find((r) => r.code === doc.code && r.wh === doc.wh);
+      if (!row || (row.available != null ? row.available : row.qty) < doc.qty) throw new Error("包材库存不足");
+      row.qty -= doc.qty;
+      if (row.available != null) row.available = Math.max(0, row.available - doc.qty);
+      state.materialIssues.unshift({ id: "MI-" + doc.id, code: doc.code, qty: doc.qty, user: user(state).name, time: WMS.now(), ref: doc.id, wh: doc.wh, cell: row.cell });
+    } else {
+      deductAvailable(state, doc.wh, doc.sku, doc.qty, "生产领料出库", doc.id);
+    }
+    doc.status = "已出库";
+    doc.user = user(state).name;
+    doc.time = WMS.now();
+    WMS.audit(state, "生产领料出库", doc.id, "待出库", "已出库");
+  }
+
+  function createProdOut(state, form) {
+    const kind = form.kind || "成品领料";
+    const qty = Number(form.qty);
+    if (!qty || qty <= 0) throw new Error("数量必须大于 0");
+    if (kind === "包材领料" && !form.code) throw new Error("请选择包材");
+    if (kind !== "包材领料" && !form.sku) throw new Error("请选择型号");
+    const id = "PL-" + Date.now().toString().slice(-8);
+    state.prodOuts = state.prodOuts || [];
+    state.prodOuts.unshift({ id, kind, sku: form.sku || "", code: form.code || "", qty, wh: form.wh || state.currentWh, dest: form.dest || "生产领料", status: "待出库", user: "", time: "" });
+    WMS.audit(state, "新增生产领料", id, "", kind);
+    return id;
+  }
+
+  function createOtherOut(state, form) {
+    const sku = String(form.sku || "").trim();
+    const qty = Number(form.qty);
+    const reason = String(form.reason || "").trim();
+    if (!sku) throw new Error("请选择型号");
+    if (!qty || qty <= 0) throw new Error("数量必须大于 0");
+    if (!reason) throw new Error("请填写出库原因");
+    const id = "OO-" + Date.now().toString().slice(-8);
+    const wh = form.wh || state.currentWh;
+    deductAvailable(state, wh, sku, qty, "其他出库", id);
+    state.otherOuts = state.otherOuts || [];
+    state.otherOuts.unshift({ id, sku, qty, reason, status: "已出库", user: user(state).name, time: WMS.now(), wh });
+    WMS.audit(state, "其他出库", id, "", reason);
+    return id;
   }
 
   function receiveReturn(state, id, result) {
@@ -447,6 +612,7 @@
     dgCheck, euNeedsCode, measure, importSchemeLine, mixedPack, issueMaterial, moveStock, freeze,
     createCount, submitCount, approveCount, unpack, acceptLabel, labelPick, labelPrint, labelBind, labelFinish,
     labelBindAll, b2bAdvance, makeWave, sowWave, b2dAdvance, splitParcel, fbaAdvance, createTransfer, recordTransferDiff, transferAdvance, receiveReturn,
-    otherInbound, handleDefect, shipSupplierReturn, resolveException, judgeCancel, replenish, reconcileMigration
+    otherInbound, handleDefect, shipSupplierReturn, resolveException, judgeCancel, replenish, reconcileMigration,
+    salesStep, salesAdvance, confirmFgIn, createFgIn, shipProdOut, createProdOut, createOtherOut
   };
 })();

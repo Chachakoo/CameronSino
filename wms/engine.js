@@ -1,5 +1,5 @@
 (function () {
-  const KEY = "cs-wms-v2";
+  const KEY = "cs-wms-v5";
   const STATUS = {
     available: "可用",
     locked: "锁定",
@@ -40,9 +40,9 @@
     }
     if (state.migration && Array.isArray(state.migration.rows)) {
       state.migration.rows.forEach((row) => {
-        if (row.item === "仓库" && (row.next === 8 || (row.note && row.note.indexOf("波兰仓") >= 0))) {
-          row.next = 7;
-          row.note = "按当前示例维护 7 个仓库";
+        if (row.item === "仓库" && (row.next === 8 || row.next === 7 || (row.note && row.note.indexOf("波兰仓") >= 0))) {
+          row.next = 5;
+          row.note = "按当前示例维护深圳1仓、深圳2仓、香港仓、美国仓、德国仓";
           changed = true;
         }
       });
@@ -84,17 +84,39 @@
     return state.inventory.find((r) => r.wh === key.wh && r.cell === key.cell && r.sku === key.sku && r.batch === key.batch && r.status === key.status);
   }
 
+  function ledgerMeta(state, docType, qty) {
+    state.ledgerSeq = (state.ledgerSeq || 1000) + 1;
+    const changeMap = {
+      到货签收: "入库增加", 期初: "入库增加", 上架: "其他业务变动", 移库转出: "移库转出", 移库转入: "移库转入",
+      冻结: "冻结", 解冻: "解冻", 盘盈: "盘盈", 盘亏: "盘亏", 库存调整: "库存调整", 拆箱: "拆箱",
+      贴标领料: "出库减少", 出库: "出库减少"
+    };
+    return {
+      id: "LDG-" + state.ledgerSeq,
+      changeType: changeMap[docType] || (qty < 0 ? "出库减少" : "其他业务变动"),
+      reason: docType
+    };
+  }
+
   function addStock(state, row, docType, docNo) {
     if (!row.qty) return;
     const found = findRow(state, row);
     const before = found ? found.qty : 0;
-    if (found) found.qty += row.qty;
-    else state.inventory.push(clone(row));
+    if (found) {
+      found.qty += row.qty;
+      found.updatedAt = now();
+    } else {
+      const next = clone(row);
+      next.updatedAt = now();
+      state.inventory.push(next);
+    }
     const after = before + row.qty;
     const u = user(state);
+    const meta = ledgerMeta(state, docType, row.qty);
     state.ledger.unshift({
-      time: now(), docType, docNo, sku: row.sku, batch: row.batch, cell: row.cell,
-      qty: row.qty, before, after, user: u.name, status: row.status, wh: row.wh
+      id: meta.id, time: now(), docType, changeType: meta.changeType, docNo, sku: row.sku, batch: row.batch,
+      cell: row.cell, zone: row.zone || (found && found.zone) || "", qty: row.qty, before, after,
+      reason: meta.reason, user: u.name, status: row.status, wh: row.wh
     });
   }
 
@@ -103,16 +125,20 @@
     if (!found || found.qty < qty) throw new Error("库存不足，不能扣减");
     const before = found.qty;
     found.qty -= qty;
+    found.updatedAt = now();
+    const zone = found.zone;
     if (found.qty === 0) state.inventory = state.inventory.filter((r) => r !== found);
     const u = user(state);
+    const meta = ledgerMeta(state, docType, -qty);
     state.ledger.unshift({
-      time: now(), docType, docNo, sku: key.sku, batch: key.batch, cell: key.cell,
-      qty: -qty, before, after: before - qty, user: u.name, status: key.status, wh: key.wh
+      id: meta.id, time: now(), docType, changeType: meta.changeType, docNo, sku: key.sku, batch: key.batch,
+      cell: key.cell, zone: zone || key.zone || "", qty: -qty, before, after: before - qty,
+      reason: meta.reason, user: u.name, status: key.status, wh: key.wh
     });
   }
 
   function loc(state, wh, zoneType) {
-    const zone = state.zones.find((z) => z.wh === wh && z.type === zoneType);
+    const zone = state.zones.find((z) => z.wh === wh && (z.type === zoneType || z.typeName === zoneType || String(z.code).endsWith("-" + zoneType)));
     return state.locations.find((l) => l.zone === zone.code);
   }
 
@@ -130,8 +156,28 @@
     return doc;
   }
 
+  function createAsn(state, form) {
+    const po = String(form.po || "").trim();
+    const supplier = String(form.supplier || "").trim();
+    const sku = String(form.sku || "").trim();
+    const qty = Number(form.qty);
+    const eta = String(form.eta || "").trim();
+    const wh = form.wh || state.currentWh;
+    if (!po) throw new Error("请填写采购单号");
+    if (!supplier) throw new Error("请填写供应商");
+    if (!sku) throw new Error("请选择型号");
+    if (!qty || qty <= 0) throw new Error("预报数量必须大于 0");
+    if (!eta) throw new Error("请填写预计到货日期");
+    if (!state.products.some((p) => p.sku === sku)) throw new Error("型号不存在");
+    const id = "ASN-" + String(state.asns.length + 1).padStart(2, "0") + Date.now().toString().slice(-6);
+    state.asns.unshift({ id, po, supplier, wh, eta, status: "待到货", cartons: Number(form.cartons || 1), lines: [{ sku, qty }], sign: null, iqc: null, batch: null });
+    audit(state, "新增采购入库", id, "", po);
+    return id;
+  }
+
   function signAsn(state, id, cartons, damage) {
     const doc = asn(state, id);
+    if (window.WMS_MASTER) window.WMS_MASTER.assertWhActive(state, doc.wh);
     if (doc.status !== "待到货") throw new Error("当前状态不能签收");
     doc.sign = { cartons: Number(cartons), damage: damage || "无", user: user(state).name, time: now() };
     doc.status = "待IQC";
@@ -250,9 +296,9 @@
   function recommendScheme(state, sku) {
     const product = state.products.find((p) => p.sku === sku);
     if (!product) throw new Error("型号不存在");
-    const l1 = state.materials.filter((m) => m.level === "L1" && fits(product, m, 3)).sort((a, b) => volume(a) - volume(b))[0];
+    const l1 = state.materials.filter((m) => m.level === "L1" && m.status !== "停用" && fits(product, m, 3)).sort((a, b) => volume(a) - volume(b))[0];
     if (!l1) throw new Error("没有能放下该电池的产品盒");
-    const l2s = state.materials.filter((m) => m.level === "L2");
+    const l2s = state.materials.filter((m) => m.level === "L2" && m.status !== "停用");
     let bestL2 = null;
     l2s.forEach((box) => {
       const n = Math.max(0, Math.floor((box.l / l1.l) ) * Math.floor(box.w / l1.w) * Math.floor(box.h / l1.h));
@@ -260,7 +306,7 @@
       if (n > 0 && weight <= box.loadKg * 1000 && (!bestL2 || n > bestL2.n)) bestL2 = { box, n };
     });
     if (!bestL2) throw new Error("没有合适的小包装盒");
-    const l3s = state.materials.filter((m) => m.level === "L3");
+    const l3s = state.materials.filter((m) => m.level === "L3" && m.status !== "停用");
     let bestL3 = null;
     l3s.forEach((box) => {
       let m = Math.floor(box.l / bestL2.box.l) * Math.floor(box.w / bestL2.box.w) * Math.floor(box.h / bestL2.box.h);
@@ -282,22 +328,23 @@
     const scheme = state.schemes.find((s) => s.id === id);
     if (!scheme) throw new Error("方案不存在");
     if (user(state).role !== "主管") throw new Error("只有主管可以审核包装方案");
-    scheme.status = "已审核";
+    scheme.status = "已生效";
     scheme.version += 1;
-    audit(state, "审核包装方案", id, "待审核", "已审核");
+    audit(state, "审核包装方案", id, "待审核", "已生效");
   }
 
   function schemeOf(state, sku) {
     const product = state.products.find((p) => p.sku === sku);
     if (!product || !product.scheme) return null;
-    return state.schemes.find((s) => s.id === product.scheme && s.status === "已审核") || null;
+    return state.schemes.find((s) => s.id === product.scheme && (s.status === "已生效" || s.status === "已审核")) || null;
   }
 
   function cartonPlan(scheme, qty) {
-    const perBox = scheme.n * scheme.m;
+    const a = Number(scheme.qtyA || 1);
+    const perBox = a * scheme.n * scheme.m;
     const full = Math.floor(qty / perBox);
     const tail = qty % perBox;
-    const tailInner = Math.ceil(tail / scheme.n);
+    const tailInner = Math.ceil(tail / (a * scheme.n));
     return { perBox, full, tail, tailInner, cartons: full + (tail ? 1 : 0) };
   }
 
@@ -318,7 +365,7 @@
   }
 
   window.WMS = {
-    STATUS, load, save, reset, user, signAsn, iqcAsn, receiveAsn, putawayAsn,
+    STATUS, load, save, reset, user, createAsn, signAsn, iqcAsn, receiveAsn, putawayAsn,
     importOpening, createAdjust, approveAdjust, recommendScheme, approveScheme,
     schemeOf, cartonPlan, stockSummary, recommendCell, addStock, removeStock, audit, now, loc
   };
