@@ -4,7 +4,7 @@
   let state = WMS.load();
   let flash = null;
   let navOpen = false;
-  let openGroups = null;
+  let openNav = null;
   let lastNavHash = null;
   let searchText = "";
   let asnTab = "";
@@ -30,6 +30,7 @@
     return String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   }
   function whName(code) {
+    if (code === "ALL") return "全部仓库";
     const wh = state.warehouses.find((w) => w.code === code);
     return wh ? wh.name : code;
   }
@@ -45,10 +46,14 @@
     return tag(WMS.STATUS[status] || status, map[status] || "");
   }
   function navMatch(hash, href) {
+    if (hash === "#/scan") hash = "#/f/WMS-0405";
     if (hash === href) return true;
     const legacy = window.WMS_LEGACY_HASH || {};
     const id = href.indexOf("#/f/") === 0 ? href.slice(4) : "";
-    return !!(id && legacy[id] === hash);
+    if (id && legacy[id] === hash) return true;
+    const alias = { "WMS-0401": ["WMS-2701", "WMS-2102"], "WMS-0402": ["WMS-2702", "WMS-2703", "WMS-2704", "WMS-2705", "WMS-2706", "WMS-0405"] };
+    const cur = hash.indexOf("#/f/") === 0 ? hash.slice(4) : "";
+    return !!(id && alias[id] && alias[id].indexOf(cur) >= 0);
   }
   function groupOf(hash) {
     if (window.WMS_MODULES && WMS_MODULES.isModuleHash(hash)) {
@@ -56,16 +61,70 @@
       return page ? page.group : WMS_MODULES.label(WMS_MODULES.moduleOf(hash));
     }
     const found = routes.find(([, items]) => items.some(([href]) => navMatch(hash, href)));
-    return found ? found[0] : "作业看板";
+    if (found) return found[0];
+    const extra = window.WMS_HASH_GROUP || {};
+    return extra[hash] || "工作台";
   }
   const GROUP_I18N = {
-    en: { 作业看板: "Dashboard", 入库管理: "Inbound", 库存管理: "Inventory", 出库管理: "Outbound", 调拨管理: "Transfer", 品质处理: "Quality", 售后管理: "After-sales", 报表中心: "Reports", 基础资料: "Master data", 其他: "Other" },
-    de: { 作业看板: "Übersicht", 入库管理: "Wareneingang", 库存管理: "Bestand", 出库管理: "Warenausgang", 调拨管理: "Umlagerung", 品质处理: "Qualität", 售后管理: "Kundendienst", 报表中心: "Berichte", 基础资料: "Stammdaten", 其他: "Sonstiges" },
-    pl: { 作业看板: "Pulpit", 入库管理: "Przyjęcie", 库存管理: "Zapas", 出库管理: "Wydanie", 调拨管理: "Transfer", 品质处理: "Jakość", 售后管理: "Posprzedaż", 报表中心: "Raporty", 基础资料: "Dane podstawowe", 其他: "Inne" }
+    en: { 工作台: "Workbench", 作业看板: "Dashboard", 入库管理: "Inbound", 库存管理: "Inventory", 出库管理: "Outbound", 调拨管理: "Transfer", 包装管理: "Packaging", 质量与异常管理: "Quality", 合规与追溯: "Compliance", 报表中心: "Reports", 基础资料: "Master data", 系统管理: "System" },
+    de: { 工作台: "Arbeitsplatz", 作业看板: "Übersicht", 入库管理: "Wareneingang", 库存管理: "Bestand", 出库管理: "Warenausgang", 调拨管理: "Umlagerung", 包装管理: "Verpackung", 质量与异常管理: "Qualität", 合规与追溯: "Compliance", 报表中心: "Berichte", 基础资料: "Stammdaten", 系统管理: "System" },
+    pl: { 工作台: "Pulpit", 作业看板: "Pulpit", 入库管理: "Przyjęcie", 库存管理: "Zapas", 出库管理: "Wydanie", 调拨管理: "Transfer", 包装管理: "Pakowanie", 质量与异常管理: "Jakość", 合规与追溯: "Zgodność", 报表中心: "Raporty", 基础资料: "Dane podstawowe", 系统管理: "System" }
   };
   function groupLabel(name) {
     const pack = GROUP_I18N[state.lang];
     return pack && pack[name] ? pack[name] : name;
+  }
+  function menuTree() {
+    return window.WMS_MENU_TREE || [];
+  }
+  function canSeeMenu(node) {
+    if (!node || !node.permission) return true;
+    const user = WMS.user(state);
+    if (!user || !Array.isArray(user.permissions)) return true;
+    return user.permissions.indexOf(node.permission) >= 0;
+  }
+  function visibleChildren(node) {
+    return (node.children || []).filter((child) => {
+      if (!canSeeMenu(child)) return false;
+      if (child.children && child.children.length) return visibleChildren(child).length > 0;
+      return true;
+    });
+  }
+  function navContains(hash, node) {
+    if (node.path && navMatch(hash, node.path)) return true;
+    return visibleChildren(node).some((child) => navContains(hash, child));
+  }
+  function openModuleNav(mod) {
+    openNav = new Set();
+    if (mod) openNav.add(mod.id);
+  }
+  function openCurrentNav(hash) {
+    openModuleNav(menuTree().find((item) => navContains(hash, item)));
+  }
+  function ensureNavOpen(hash) {
+    if (!openNav) openNav = new Set();
+    if (hash !== lastNavHash) openCurrentNav(hash);
+    lastNavHash = hash;
+  }
+  function renderNav(hash) {
+    ensureNavOpen(hash);
+    return menuTree().filter(canSeeMenu).map((mod) => {
+      const kids = visibleChildren(mod);
+      if (!kids.length && mod.path) {
+        const active = navMatch(hash, mod.path) || hash === "#/f/WMS-2001";
+        return `<div class="nav-group"><a href="${esc(mod.path)}" class="nav-l1 nav-leaf${active ? " active" : ""}">${esc(groupLabel(mod.name))}</a></div>`;
+      }
+      const open = openNav.has(mod.id);
+      const l1 = `<button class="nav-l1" type="button" data-nav-toggle="${esc(mod.id)}" aria-expanded="${open ? "true" : "false"}"><span>${esc(groupLabel(mod.name))}</span><span class="chev" aria-hidden="true"></span></button>`;
+      if (!open) return `<div class="nav-group">${l1}</div>`;
+      const body = kids.map((child) => {
+        if (child.children && child.children.length) {
+          return `<div class="nav-sub">${esc(child.name)}</div>${visibleChildren(child).map((page) => `<a href="${esc(page.path)}" class="nav-l3${navMatch(hash, page.path) ? " active" : ""}">${esc(page.name)}</a>`).join("")}`;
+        }
+        return `<a href="${esc(child.path)}" class="nav-l3${navMatch(hash, child.path) ? " active" : ""}">${esc(child.name)}</a>`;
+      }).join("");
+      return `<div class="nav-group open">${l1}<div class="nav-children">${body}</div></div>`;
+    }).join("");
   }
 
   function emptyHtml(title, hint) {
@@ -188,18 +247,7 @@
   function layout(title, lead, body) {
     const user = WMS.user(state);
     const hash = location.hash || "#/home";
-    if (!openGroups) openGroups = new Set([groupOf(hash)]);
-    if (hash !== lastNavHash) {
-      openGroups.add(groupOf(hash));
-      lastNavHash = hash;
-    }
-    const nav = routes.map(([group, items]) => `
-      <div class="nav-group ${openGroups.has(group) ? "open" : ""}">
-        <button class="nav-l1" type="button" data-group="${esc(group)}" aria-expanded="${openGroups.has(group) ? "true" : "false"}"><span>${esc(groupLabel(group))}</span><span class="chev" aria-hidden="true"></span></button>
-        <div class="nav-children">
-          ${items.subgroups ? items.subgroups.map(([sub, subItems]) => `<div class="nav-sub">${esc(sub)}</div>${subItems.map(([href, label]) => `<a href="${href}" class="nav-l3 ${navMatch(hash, href) ? "active" : ""}">${label}</a>`).join("")}`).join("") : items.map(([href, label]) => `<a href="${href}" class="nav-l3 ${navMatch(hash, href) ? "active" : ""}">${label}</a>`).join("")}
-        </div>
-      </div>`).join("");
+    const nav = renderNav(hash);
     const hits = searchText.trim() ? routes.flatMap(([group, items]) => items.filter(([, label]) => label.includes(searchText.trim()) || group.includes(searchText.trim())).map(([href, label]) => [href, label, group])) : [];
     return `
       <header class="topbar">
@@ -219,25 +267,25 @@
           <input id="pageSearch" placeholder="搜索页面" value="${esc(searchText)}" />
           ${hits.length ? `<div class="search-pop">${hits.map(([href, label, group]) => `<button type="button" data-go="${href}"><span>${esc(label)}</span><span class="muted">${esc(group)}</span></button>`).join("")}</div>` : ""}
         </div>
-        <label class="top-select"><span>仓库</span><select id="wh">${state.warehouses.map((w) => `<option value="${w.code}" ${w.code === state.currentWh ? "selected" : ""}>${esc(w.name)} ${esc(w.code)}</option>`).join("")}</select></label>
+        <label class="top-select"><span>仓库</span><select id="wh">${(WMS.user(state).role === "主管" && ((location.hash || "#/home") === "#/home" || location.hash === "#/f/WMS-2001") ? `<option value="ALL" ${state.homeScope === "ALL" ? "selected" : ""}>全部仓库</option>` : "")}${state.warehouses.map((w) => `<option value="${w.code}" ${state.homeScope !== "ALL" && w.code === state.currentWh ? "selected" : ""}>${esc(w.name)} ${esc(w.code)}</option>`).join("")}</select></label>
         <label class="top-select"><span>用户</span><select id="user">${state.users.map((u) => `<option value="${u.id}" ${u.id === state.currentUserId ? "selected" : ""}>${esc(u.name)} · ${esc(u.role)}</option>`).join("")}</select></label>
+        <a class="btn secondary" href="#/pda">PDA作业</a>
         <button class="btn secondary" id="reset">恢复示例</button>
-        <div class="user-chip"><span class="avatar">${esc(user.name.slice(0, 1))}</span><span>${esc(user.name)} · ${esc(whName(state.currentWh))}</span></div>
+        <div class="user-chip"><span class="avatar">${esc(user.name.slice(0, 1))}</span><span>${esc(user.name)} · ${esc(user.role === "主管" && state.homeScope === "ALL" && ((location.hash || "#/home") === "#/home" || location.hash === "#/f/WMS-2001") ? "全部仓库" : whName(state.currentWh))}</span></div>
       </header>
       <div class="layout">
-        <nav class="sidebar ${navOpen ? "open" : ""}">
-          <a class="nav-home" href="#/home">作业看板</a>
+        <nav class="sidebar ${navOpen ? "open" : ""}" aria-label="业务模块">
           ${nav}
           <div class="side-foot">示例环境，不连接生产 ERP。</div>
         </nav>
         <main class="main">
-          <div class="crumb">仓储管理 / ${esc(groupOf(hash))} / <b>${esc(title)}</b></div>
+          ${window.WMS_HOME && WMS_HOME.isHome(hash) ? "" : `<div class="crumb">仓储管理 / ${esc(groupOf(hash))} / <b>${esc(title)}</b></div>
           <div class="page-head">
             <div>
               <h1>${esc(title)}</h1>
               ${lead ? `<p class="lead">${lead}</p>` : ""}
             </div>
-          </div>
+          </div>`}
           ${flash ? `<div class="flash ${flash.err ? "err" : ""}">${esc(flash.text)}</div>` : ""}
           ${body}
         </main>
@@ -250,54 +298,12 @@
 
   function notFound() {
     return layout("页面不存在", "这个地址没有对应页面。请从左侧菜单重新进入。", `
-      <div class="panel">${emptyHtml("没有找到这个页面", "请从左侧菜单重新进入，或回到作业看板。")}<div class="btn-row end"><a class="btn" href="#/home">回到作业看板</a></div></div>`);
+      <div class="panel">${emptyHtml("没有找到这个页面", "请从左侧菜单重新进入，或回到仓库作业看板。")}<div class="btn-row end"><a class="btn" href="#/home">回到仓库作业看板</a></div></div>`);
   }
 
   function home() {
-    const wh = state.currentWh;
-    const count = (status) => state.asns.filter((a) => a.wh === wh && a.status === status).length;
-    const sum = WMS.stockSummary(state, wh);
-    const cards = [
-      ["待到货", count("待到货"), "#/asn"],
-      ["待IQC", count("待IQC"), "#/asn"],
-      ["待上架", count("待上架"), "#/asn"],
-      ["待审批调整", state.adjustments.filter((a) => a.status === "待审批").length, "#/adjust"],
-      ["可用库存", sum.available, "#/inventory"],
-      ["待检 / 待上架", sum.qc + sum.pending, "#/inventory"]
-    ];
-    return layout("作业看板", "按当前仓库查看今日待办。贴标、出库和调拨从侧栏进入。", `
-      <section class="hero">
-        <div>
-          <h2>${esc(whName(wh))} · 今日作业</h2>
-          <p>示例账套，数据保存在本机浏览器。签收后进入待检，上架后才计入可用。</p>
-          <div class="btn-row">
-            <a class="btn" href="#/asn">处理到货预约</a>
-            <a class="btn secondary" href="#/scan">扫码查包装</a>
-            <a class="btn secondary" href="#/inventory">查看多维库存</a>
-          </div>
-        </div>
-        <div class="stats">
-          <div class="stat"><b>${sum.available}</b><span>可用库存</span></div>
-          <div class="stat"><b>${sum.onHand}</b><span>在库</span></div>
-          <div class="stat"><b>${sum.qc + sum.pending}</b><span>待检 / 待上架</span></div>
-          <div class="stat"><b>${count("待到货") + count("待IQC")}</b><span>待到货与待质检</span></div>
-        </div>
-      </section>
-      <div class="grid cards">${cards.map(([k, v, href]) => `<a class="metric" href="${href}"><div class="k">${k}</div><div class="v">${v}</div><div class="hint">进入处理</div></a>`).join("")}</div>
-      <section class="panel section pad">
-        <h2>本仓库存口径</h2>
-        <div class="stat-row">
-          ${[["在库", sum.onHand], ["可用", sum.available], ["锁定", sum.locked], ["冻结", sum.frozen], ["待检", sum.qc], ["待上架", sum.pending], ["不良", sum.defective], ["在途", sum.transit]].map(([k, v]) => `<div class="stat"><span>${k}</span><b>${v}</b></div>`).join("")}
-        </div>
-        <p class="muted">可用量只统计已上架且未锁定、未冻结的数量。收货后、上架前的数量不可用。</p>
-      </section>
-      <div class="section-title">常用作业</div>
-      <div class="mod-grid">
-        <a class="mod-card" href="#/f/WMS-0501"><h3>到货预约</h3><p>签收、IQC、收货、上架</p></a>
-        <a class="mod-card" href="#/f/WMS-0405"><h3>扫码查包装</h3><p>已审核方案的三层包装和整箱尾箱</p></a>
-        <a class="mod-card" href="#/f/WMS-0702"><h3>贴标领料</h3><p>工单领料、打印、绑码和入库</p></a>
-        <a class="mod-card" href="#/f/WMS-0810"><h3>出库复核</h3><p>B2B、B2D、FBA 与欧盟无码拦截</p></a>
-      </div>`);
+    if (window.WMS_HOME) return WMS_HOME.page();
+    return layout("仓库运营工作台", "首页模块未能加载。", `<div class="panel">${emptyHtml("首页暂不可用", "请刷新后重试。")}</div>`);
   }
 
   function zoneOf(code) { return state.zones.find((z) => z.code === code); }
@@ -451,7 +457,7 @@
 
   function dgPage() {
     const today = "2026-12-23";
-    return layout("DG 属性库", "UN38.3 或 MSDS 缺失、过期时，后续出库阶段会拦截。本阶段先把属性和风险标出来。", table(
+    return layout("DG危险品属性", "UN38.3 或 MSDS 缺失、过期时，后续出库阶段会拦截。本阶段先把属性和风险标出来。", table(
       ["型号", "UN", "包装说明", "Section", "UN38.3", "有效期", "MSDS", "标签", "出库风险"],
       state.dg.map((d) => {
         const missing = d.un && (!d.un383 || !d.msds);
@@ -488,39 +494,8 @@
   }
 
   function scanPage() {
-    return layout("扫码查包装", "输入型号或出库数量，只读取已审核方案。待审核方案不会出现在这里。", `
-      <div class="toolbar big-scan">
-        <input id="scanSku" placeholder="电池型号" value="CS-18650-3000" />
-        <input id="scanQty" type="number" min="1" value="1000" />
-        <button class="btn" id="scanGo">查询</button>
-      </div>
-      <div id="scanResult"></div>
-    `);
-  }
-
-  function renderScan() {
-    const sku = $("#scanSku").value.trim();
-    const qty = Number($("#scanQty").value || 0);
-    const scheme = WMS.schemeOf(state, sku);
-    const box = $("#scanResult");
-    if (!scheme) {
-      box.innerHTML = `<div class="flash err">${esc(sku)} 没有已审核包装方案，发货前需要先补方案。</div>`;
-      return;
-    }
-    const l1 = material(scheme.l1), l2 = material(scheme.l2), l3 = material(scheme.l3);
-    const plan = WMS.cartonPlan(scheme, qty);
-    const p = product(sku);
-    box.innerHTML = `
-      <div class="pack-layers">
-        <article class="layer l1"><div class="lv">第一层</div><div class="muted">产品包装盒</div><div class="code">${esc(l1.code)}</div><div>${esc(l1.name)}</div><div class="muted">1 块 / 盒 · ${esc(l1.cell)}</div></article>
-        <article class="layer l2"><div class="lv">第二层</div><div class="muted">小包装盒</div><div class="code">${esc(l2.code)}</div><div>${esc(l2.name)}</div><div class="muted">每盒 ${scheme.n} 个产品盒</div></article>
-        <article class="layer l3"><div class="lv">第三层</div><div class="muted">大外箱</div><div class="code">${esc(l3.code)}</div><div>${esc(l3.name)}</div><div class="muted">每箱 ${scheme.m} 个小盒，共 ${plan.perBox} 块</div></article>
-      </div>
-      <section class="panel section pad">
-        <h2>本单装箱</h2>
-        <div>订单 ${qty} 块：整箱 ${plan.full} 箱，尾数 ${plan.tail} 块，尾箱需 ${plan.tailInner} 个小盒，合计外箱 ${plan.cartons} 个。</div>
-        <div class="muted">单块净重 ${p.netG} g。DG：${esc(p.un || "非锂电")}。${p.dpp ? "该型号需要 DPP 码。" : "该型号不要求 DPP 码。"}</div>
-      </section>`;
+    if (window.WMS_SCAN) return WMS_SCAN.page();
+    return layout("扫码即查包装", "扫码查询模块未能加载。", `<div class="panel">${emptyHtml("扫码查询页暂不可用", "请刷新后重试。")}</div>`);
   }
 
   function asnPage() {
@@ -626,7 +601,7 @@
     "#/locations": locations,
     "#/products": products,
     "#/dg": dgPage,
-    "#/oem": () => simpleTable("客户标规则", "客户标与型号多对多。这里先维护示例规则。", ["客户", "型号", "标签模板", "条码", "允许 CS 品牌露出"], state.oemRules.map((r) => `<tr><td>${esc(r.customer)}</td><td>${esc(r.sku)}</td><td>${esc(r.template)}</td><td>${esc(r.barcode)}</td><td>${r.showCs ? "是" : "否"}</td></tr>`)),
+    "#/oem": () => simpleTable("客户标/OEM标规则", "客户标与型号多对多。这里先维护示例规则。", ["客户", "型号", "标签模板", "条码", "允许 CS 品牌露出"], state.oemRules.map((r) => `<tr><td>${esc(r.customer)}</td><td>${esc(r.sku)}</td><td>${esc(r.template)}</td><td>${esc(r.barcode)}</td><td>${r.showCs ? "是" : "否"}</td></tr>`)),
     "#/materials": materials,
     "#/schemes": schemes,
     "#/scan": scanPage,
@@ -641,6 +616,12 @@
   };
 
   function bind() {
+    if (window.WMS_PDA && WMS_PDA.isHash(location.hash || "")) {
+      document.body.classList.add("pda-mode");
+      window.WMS_PDA_RENDER = () => { state = WMS.load(); render(); };
+      WMS_PDA.bind();
+      return;
+    }
     if (window.WMS_MODULES && WMS_MODULES.isModuleHash(location.hash || "")) {
       document.body.classList.add("erp-mode");
       WMS_MODULES.bind({ render });
@@ -648,8 +629,27 @@
       return;
     }
     document.body.classList.remove("erp-mode");
-    $("#wh").onchange = (e) => { state.currentWh = e.target.value; saveAndRender(); };
-    $("#user").onchange = (e) => { state.currentUserId = e.target.value; saveAndRender(); };
+    if (window.WMS_KIT && WMS_KIT.bindUi) WMS_KIT.bindUi();
+    if (window.WMS_HOME && WMS_HOME.isHome(location.hash || "#/home")) {
+      window.WMS_HOME_RENDER = () => { state = WMS.load(); render(); };
+      window.WMS_HOME_FLASH = (text, err) => { flash = { text, err: !!err }; render(); };
+      WMS_HOME.bind();
+    }
+    if (window.WMS_SCAN && WMS_SCAN.isScan(location.hash || "")) {
+      window.WMS_SCAN_RENDER = () => { state = WMS.load(); render(); };
+      window.WMS_SCAN_FLASH = (text, err) => { flash = { text, err: !!err }; render(); };
+      WMS_SCAN.bind();
+    }
+    $("#wh").onchange = (e) => {
+      if (e.target.value === "ALL") state.homeScope = "ALL";
+      else { state.homeScope = ""; state.currentWh = e.target.value; }
+      saveAndRender();
+    };
+    $("#user").onchange = (e) => {
+      state.currentUserId = e.target.value;
+      if (WMS.user(state).role !== "主管") state.homeScope = "";
+      saveAndRender();
+    };
     const sysSwitch = $("#sysSwitch");
     if (sysSwitch) sysSwitch.onchange = (e) => {
       const next = e.target.value;
@@ -659,10 +659,14 @@
     $("#reset").onclick = () => { state = WMS.reset(); whEdit = null; if (window.WMS_MASTER_RESET) window.WMS_MASTER_RESET(); if (window.WMS_STOCK_RESET) window.WMS_STOCK_RESET(); if (window.WMS_FLOW_RESET) window.WMS_FLOW_RESET(); if (window.WMS_RMA_RESET) window.WMS_RMA_RESET(); if (window.WMS_OTHER_RESET) window.WMS_OTHER_RESET(); flash = { text: "已恢复示例数据" }; render(); };
     const menuBtn = $("#menuBtn");
     if (menuBtn) menuBtn.onclick = () => { navOpen = !navOpen; render(); };
-    document.querySelectorAll("[data-group]").forEach((btn) => {
+    document.querySelectorAll("[data-nav-toggle]").forEach((btn) => {
       btn.onclick = () => {
-        if (openGroups.has(btn.dataset.group)) openGroups.delete(btn.dataset.group);
-        else openGroups.add(btn.dataset.group);
+        if (!openNav) openNav = new Set();
+        const id = btn.dataset.navToggle;
+        const mod = menuTree().find((item) => item.id === id);
+        if (!mod) return;
+        if (openNav.has(id)) openNav = new Set();
+        else openModuleNav(mod);
         render();
       };
     });
@@ -859,8 +863,6 @@
     document.querySelectorAll("[data-approve-scheme]").forEach((btn) => {
       btn.onclick = () => run(() => WMS.approveScheme(state, btn.dataset.approveScheme), "方案已审核");
     });
-    const scanGo = $("#scanGo");
-    if (scanGo) { scanGo.onclick = renderScan; renderScan(); }
     document.querySelectorAll("[data-sign]").forEach((btn) => {
       btn.onclick = () => run(() => WMS.signAsn(state, btn.dataset.sign, 4, "无"), "已签收，库存进入待检");
     });
@@ -943,6 +945,13 @@
       save: (text) => saveAndRender(text || "已保存"),
       fail: (message) => { flash = { text: message, err: true }; render(); }
     });
+    if (window.WMS_ARCH_BIND) window.WMS_ARCH_BIND({
+      state: () => state,
+      run,
+      render,
+      save: (text) => saveAndRender(text || "已保存"),
+      fail: (message) => { flash = { text: message, err: true }; render(); }
+    });
     document.querySelectorAll(".filters input, .toolbar input, #locCodeQ").forEach((input) => {
       input.onkeydown = (ev) => {
         if (ev.key !== "Enter") return;
@@ -952,24 +961,52 @@
       };
     });
     document.onkeydown = (ev) => {
-      if (ev.key !== "Escape" || !whEdit) return;
-      if (formDirty() && !escArmed) {
-        escArmed = true;
-        flash = { text: "仓库表单有未保存内容。再按一次 ESC 或点击取消才会关闭。", err: true };
+      if (ev.key !== "Escape") return;
+      if (window.WMS_KIT && WMS_KIT.isComboOpen && WMS_KIT.isComboOpen()) return;
+      if (document.querySelector(".combo-panel")) return;
+      if (whEdit) {
+        if (formDirty() && !escArmed) {
+          escArmed = true;
+          flash = { text: "仓库表单有未保存内容。再按一次 ESC 或点击取消才会关闭。", err: true };
+          render();
+          return;
+        }
+        whEdit = null;
+        whErrors = {};
+        whDraft = null;
+        escArmed = false;
         render();
         return;
       }
-      whEdit = null;
-      whErrors = {};
-      whDraft = null;
-      escArmed = false;
-      render();
+      if (document.querySelector(".modal-mask")) return;
     };
     armButtons();
   }
 
   function render() {
-    const hash = location.hash || "#/home";
+    if ((location.hash || "") === "#/f/WMS-2102") {
+      location.hash = "#/f/WMS-0401";
+      return;
+    }
+    if (["#/f/WMS-2002", "#/f/WMS-2003", "#/f/WMS-2004"].indexOf(location.hash || "") >= 0) {
+      location.hash = "#/home";
+      return;
+    }
+    let hash = location.hash || "#/home";
+    if (hash === "#/f/WMS-0104" || hash === "#/f/WMS-0204") {
+      location.hash = hash === "#/f/WMS-0204" ? "#/pda/tasks" : "#/pda";
+      return;
+    }
+    if (window.WMS_PDA && WMS_PDA.isHash(hash)) {
+      document.body.classList.add("pda-mode");
+      document.body.classList.remove("erp-mode");
+      document.title = "PDA作业 · 仓库管理 WMS";
+      document.getElementById("app").innerHTML = WMS_PDA.render(hash);
+      bind();
+      lastHash = hash;
+      return;
+    }
+    document.body.classList.remove("pda-mode");
     if (window.WMS_MODULES && WMS_MODULES.isModuleHash(hash)) {
       const view = WMS_MODULES.shell(hash);
       document.body.classList.add("erp-mode");
@@ -980,8 +1017,8 @@
       return;
     }
     document.body.classList.remove("erp-mode");
-    const known = hash === "#/barcodes" || hash === "#/f/WMS-0308" || pages[hash] || (window.WMS_PAGES && window.WMS_PAGES[hash]);
-    const page = (hash === "#/barcodes" || hash === "#/f/WMS-0308") ? home : (pages[hash] || (window.WMS_PAGES && window.WMS_PAGES[hash]) || notFound);
+    const known = hash === "#/barcodes" || pages[hash] || (window.WMS_PAGES && window.WMS_PAGES[hash]);
+    const page = hash === "#/barcodes" ? (window.WMS_PAGES && window.WMS_PAGES["#/f/WMS-0308"]) || home : (pages[hash] || (window.WMS_PAGES && window.WMS_PAGES[hash]) || notFound);
     if (!known && hash !== "#/home" && hash !== "") {
       document.title = "页面不存在 · 仓库管理 WMS";
     } else {
@@ -1008,6 +1045,8 @@
       if (bad) { bad.focus(); bad.scrollIntoView({ block: "center" }); }
     }
     lastHash = hash;
+    const activeNav = document.querySelector(".nav-l3.active, .nav-l2.active");
+    if (activeNav) activeNav.scrollIntoView({ block: "nearest" });
   }
 
   window.WMS_LEGACY = {
@@ -1028,7 +1067,7 @@
       render();
       return;
     }
-    flash = null; navOpen = false; searchText = ""; whEdit = null; whErrors = {}; whDraft = null; confirmKey = ""; if (window.WMS_MODULES) window.WMS_MODULES.resetView(); if (window.WMS_MASTER_RESET) window.WMS_MASTER_RESET(); if (window.WMS_STOCK_RESET) window.WMS_STOCK_RESET(); if (window.WMS_FLOW_RESET) window.WMS_FLOW_RESET(); if (window.WMS_RMA_RESET) window.WMS_RMA_RESET(); if (window.WMS_OTHER_RESET) window.WMS_OTHER_RESET(); render();
+    flash = null; navOpen = false; lastNavHash = null; searchText = ""; whEdit = null; whErrors = {}; whDraft = null; confirmKey = ""; if (window.WMS_MODULES) window.WMS_MODULES.resetView(); if (window.WMS_MASTER_RESET) window.WMS_MASTER_RESET(); if (window.WMS_STOCK_RESET) window.WMS_STOCK_RESET(); if (window.WMS_FLOW_RESET) window.WMS_FLOW_RESET(); if (window.WMS_RMA_RESET) window.WMS_RMA_RESET(); if (window.WMS_OTHER_RESET) window.WMS_OTHER_RESET(); if (window.WMS_ARCH_RESET) window.WMS_ARCH_RESET(); if (window.WMS_PDA) window.WMS_PDA.resetView(); if (window.WMS_HOME) window.WMS_HOME.resetView(); if (window.WMS_SCAN) window.WMS_SCAN.resetView(); render();
   });
   if (!location.hash) location.hash = "#/home";
   render();

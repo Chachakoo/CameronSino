@@ -12,7 +12,7 @@
   function esc(v) { return ui().esc(v); }
   function kit() { return window.WMS_KIT; }
   function feat(id) { return WMS_FEATURES.find((x) => x.id === id); }
-  function head(id, body) { return ui().layout(feat(id).name, "", body); }
+  function head(id, body) { return ui().layout(window.WMS_TITLE ? window.WMS_TITLE(id) : feat(id).name, "", body); }
   function val(id) { const el = document.getElementById(id); return el ? el.value : ""; }
   function statusTag(status) {
     return `<span class="tag ${status === "启用" ? "ok" : ""}">${esc(status || "—")}</span>`;
@@ -27,15 +27,10 @@
     return `<div class="pager"><span class="muted">共 ${info.total} 条</span><button type="button" class="btn secondary" data-opage="${kind}" data-dir="-1" ${info.page <= 1 ? "disabled" : ""}>上一页</button><span>${info.page} / ${info.pages}</span><button type="button" class="btn secondary" data-opage="${kind}" data-dir="1" ${info.page >= info.pages ? "disabled" : ""}>下一页</button></div>`;
   }
   function field(id, label, value, req, extra) {
-    const err = uiState.errors[id] ? `<span class="field-error">${esc(uiState.errors[id])}</span>` : "";
-    return `<label><span class="lbl">${label}${req ? '<span class="req">*</span>' : ""}</span><input id="${id}" value="${esc(value ?? "")}" ${extra || ""} />${err}</label>`;
+    return kit().field(id, label, value, req, extra, uiState.errors);
   }
   function select(id, label, value, options, req) {
-    return `<label><span class="lbl">${label}${req ? '<span class="req">*</span>' : ""}</span><select id="${id}">${options.map((o) => {
-      const v = typeof o === "string" ? o : o.value;
-      const t = typeof o === "string" ? o : o.label;
-      return `<option value="${esc(v)}" ${String(value) === String(v) ? "selected" : ""}>${esc(t)}</option>`;
-    }).join("")}</select></label>`;
+    return kit().select(id, label, value, options, req);
   }
   function kvItem(label, value) {
     return `<div><span>${esc(label)}</span><b>${value == null || value === "" ? "—" : value}</b></div>`;

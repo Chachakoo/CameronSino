@@ -18,7 +18,7 @@
   function esc(v) { return ui().esc(v); }
   function kit() { return window.WMS_KIT; }
   function feat(id) { return WMS_FEATURES.find((x) => x.id === id); }
-  function head(id, body) { return ui().layout(feat(id).name, "", body); }
+  function head(id, body) { return ui().layout(window.WMS_TITLE ? window.WMS_TITLE(id) : feat(id).name, "", body); }
   function val(id) { const el = document.getElementById(id); return el ? el.value : ""; }
   function whName(code) { const w = S().warehouses.find((x) => x.code === code); return w ? w.name : code; }
   function fmt(t) { return t ? String(t).replace("T", " ").slice(0, 19) : "—"; }
@@ -36,14 +36,10 @@
     return `<div class="pager"><span class="muted">共 ${info.total} 条</span><button type="button" class="btn secondary" data-fpage="${kind}" data-dir="-1" ${info.page <= 1 ? "disabled" : ""}>上一页</button><span>${info.page} / ${info.pages}</span><button type="button" class="btn secondary" data-fpage="${kind}" data-dir="1" ${info.page >= info.pages ? "disabled" : ""}>下一页</button></div>`;
   }
   function field(id, label, value, req, extra) {
-    return `<label><span class="lbl">${label}${req ? '<span class="req">*</span>' : ""}</span><input id="${id}" value="${esc(value ?? "")}" ${extra || ""} /></label>`;
+    return kit().field(id, label, value, req, extra);
   }
   function select(id, label, value, options, req) {
-    return `<label><span class="lbl">${label}${req ? '<span class="req">*</span>' : ""}</span><select id="${id}">${options.map((o) => {
-      const v = typeof o === "string" ? o : o.value;
-      const t = typeof o === "string" ? o : o.label;
-      return `<option value="${esc(v)}" ${String(value) === String(v) ? "selected" : ""}>${esc(t)}</option>`;
-    }).join("")}</select></label>`;
+    return kit().select(id, label, value, options, req);
   }
   function kvItem(label, value) {
     return `<div><span>${esc(label)}</span><b>${value == null || value === "" ? "—" : value}</b></div>`;
@@ -57,6 +53,7 @@
     return `${extra || ""}${uiState.discardOpen ? kit().confirmModal({ title: "放弃未保存内容", message: "当前填写内容尚未保存。关闭后这些修改将丢失，且无法恢复。", okText: "放弃修改", danger: true }) : ""}${uiState.confirm ? kit().confirmModal(uiState.confirm) : ""}`;
   }
   function closeForms() {
+    lastFlowHash = "";
     uiState.fgForm = false; uiState.fgView = ""; uiState.poForm = false; uiState.poView = ""; uiState.poAct = null;
     uiState.rtView = ""; uiState.soView = ""; uiState.soAct = null; uiState.plForm = false; uiState.plView = "";
     uiState.ooForm = false; uiState.trForm = false; uiState.trView = ""; uiState.trRecv = null;
@@ -138,7 +135,24 @@
       ${pager("fg", info)}</div>${pageModals(form || detail)}`);
   }
 
+  const PO_HASH = { "WMS-2201": "待到货", "WMS-2202": "待到货", "WMS-2203": "待收货", "WMS-2205": "待上架" };
+  const SO_HASH = { "WMS-2301": "B2B", "WMS-2302": "B2D", "WMS-2303": "FBA" };
+  const PL_HASH = { "WMS-2304": { tab: "docs", status: "待出库" }, "WMS-2305": { tab: "docs", status: "待出库" }, "WMS-2306": { tab: "docs", status: "已出库" } };
+  let lastFlowHash = "";
+  function applyFlowHash() {
+    const hash = location.hash || "";
+    if (hash === lastFlowHash) return;
+    lastFlowHash = hash;
+    const id = hash.indexOf("#/f/") === 0 ? hash.slice(4) : "";
+    if (PO_HASH[id]) { uiState.poStatus = PO_HASH[id]; uiState.poPage = 1; }
+    else if (id === "WMS-0501") { uiState.poStatus = ""; }
+    if (SO_HASH[id]) { uiState.soType = SO_HASH[id]; uiState.soPage = 1; }
+    else if (id === "WMS-0820") { uiState.soType = ""; }
+    if (PL_HASH[id]) { uiState.plTab = PL_HASH[id].tab; uiState.plStatus = PL_HASH[id].status; uiState.plPage = 1; }
+    else if (id === "WMS-0821") { uiState.plTab = "docs"; uiState.plStatus = ""; }
+  }
   function purchasePage() {
+    applyFlowHash();
     const s = S();
     const list = (s.asns || []).filter((r) => {
       if (uiState.poQ && !(r.id + r.po + r.supplier).toLowerCase().includes(uiState.poQ.toLowerCase())) return false;
@@ -149,7 +163,7 @@
     uiState.poPage = info.page;
     const view = uiState.poView ? s.asns.find((r) => r.id === uiState.poView) : null;
     const form = uiState.poForm ? kit().modal({
-      maskId: "appModalMask", size: "form", kind: "form", title: "新增采购入库",
+      maskId: "appModalMask", size: "wide", kind: "form", title: "新增采购入库",
       body: `<div class="form-grid">${field("poNo", "采购单号", "PO-261225-01", true)}${field("poSupplier", "供应商", "HL", true)}${select("poWh", "仓库", s.currentWh, s.warehouses.map((w) => ({ value: w.code, label: w.name })), true)}${select("poSku", "型号", "CS-18650-3000", s.products.map((p) => p.sku), true)}${field("poQty", "预报数量", "40", true)}${field("poCartons", "箱数", "2", true)}${field("poEta", "预计到货", "2026-12-26", true)}${dimFields("po", true, uiState.form)}</div>`,
       footer: `<button type="button" class="btn secondary" id="poCancel">取消</button><button type="button" class="btn" id="poSave">保存</button>`
     }) : "";
@@ -214,6 +228,7 @@
   }
 
   function salesPage() {
+    applyFlowHash();
     const list = salesList().filter((r) => {
       if (uiState.soType && r.type !== uiState.soType) return false;
       if (uiState.soStatus && r.step !== uiState.soStatus) return false;
@@ -250,7 +265,8 @@
       if (r.step === "待交接") actions.push(linkBtn("出库交接", `data-soadv="${esc(r.type)}" data-id="${esc(r.id)}" data-step="待交接"`));
       return `<tr><td>${esc(r.no)}</td><td>${esc(r.type)}</td><td>${esc(r.customer || "—")}</td><td>${esc(whName(r.wh))}</td><td>${esc(r.dest || "—")}</td><td>${esc(r.sku)}</td><td>${esc(dimText(r).bizType)}</td><td>${esc(dimText(r).custCode)}</td><td class="num">${r.qty}</td><td>${statusTag(r.step)}</td><td>${kit().ops(actions)}</td></tr>`;
     });
-    return head("WMS-0820", `<div class="list-card">
+    const soTabs = `<div class="tabs" role="tablist">${[["", "全部"], ["B2B", "B2B出库"], ["B2D", "B2D出库"], ["FBA", "FBA出库"]].map(([k, n]) => `<button type="button" class="tab ${uiState.soType === k ? "active" : ""}" data-sotab="${k}">${n}</button>`).join("")}</div>`;
+    return head("WMS-0820", `<p class="note">当前销售订单仍由 PMC 打包发货、ERP 扣减库存。本页作为仓库履约预留入口，示例作业用于验证后续流程。</p><div class="list-card">${soTabs}
       <div class="filters"><input id="soQ" placeholder="出库单 / 客户 / 型号" value="${esc(uiState.soQ)}" />
         <select id="soType"><option value="">全部类型</option>${["B2B", "B2D", "FBA"].map((x) => `<option ${uiState.soType === x ? "selected" : ""}>${x}</option>`).join("")}</select>
         <select id="soStatus"><option value="">全部状态</option>${["待拣货", "待复核", "待出库确认", "待交接", "已出库"].map((x) => `<option ${uiState.soStatus === x ? "selected" : ""}>${x}</option>`).join("")}</select>
@@ -261,6 +277,7 @@
   }
 
   function prodPage() {
+    applyFlowHash();
     const s = S();
     const tabs = `<div class="tabs" role="tablist">
       <button type="button" class="tab ${uiState.plTab !== "issue" && uiState.plTab !== "return" ? "active" : ""}" data-pltab="docs">领料单</button>
@@ -354,7 +371,7 @@
     const pack = transferTable(list, (t) => [linkBtn("详情", `data-trview="${esc(t.id)}"`)]);
     const view = uiState.trView ? S().transfers.find((t) => t.id === uiState.trView) : null;
     const form = uiState.trForm ? kit().modal({
-      maskId: "appModalMask", size: "form", kind: "form", title: "新增调拨单",
+      maskId: "appModalMask", size: "wide", kind: "form", title: "新增调拨单",
       body: `<div class="form-grid">${select("trTo", "目的仓", "WH001", S().warehouses.filter((w) => w.code !== "WH755").map((w) => ({ value: w.code, label: w.name })), true)}${select("trSku", "型号", "CS-18650-3000", S().products.map((p) => p.sku), true)}${field("trQty", "数量", "12", true)}${dimFields("tr", false, uiState.form)}</div>`,
       footer: `<button type="button" class="btn secondary" id="trCancel">取消</button><button type="button" class="btn" id="trSave">保存</button>`
     }) : "";
@@ -497,7 +514,7 @@
 
   function bind(ctx) {
     const hash = location.hash || "";
-    if (!/^#\/f\/WMS-05|^#\/f\/WMS-082|^#\/f\/WMS-09|^#\/f\/WMS-100[34]|^#\/f\/WMS-13/.test(hash)) return;
+    if (!/^#\/f\/WMS-05|^#\/f\/WMS-082|^#\/f\/WMS-09|^#\/f\/WMS-100[34]|^#\/f\/WMS-13|^#\/f\/WMS-22|^#\/f\/WMS-23|^#\/f\/WMS-24|^#\/f\/WMS-2601/.test(hash)) return;
     const rerender = () => ctx.render();
     const click = (id, fn) => { const el = document.getElementById(id); if (el) el.onclick = fn; };
     document.querySelectorAll("[data-fpage]").forEach((btn) => {
@@ -546,6 +563,14 @@
 
     click("soSearch", () => { uiState.soQ = val("soQ"); uiState.soType = val("soType"); uiState.soStatus = val("soStatus"); uiState.soPage = 1; rerender(); });
     click("soReset", () => { uiState.soQ = uiState.soType = uiState.soStatus = ""; uiState.soPage = 1; rerender(); });
+    document.querySelectorAll("[data-sotab]").forEach((btn) => {
+      btn.onclick = () => {
+        const type = btn.dataset.sotab;
+        const route = { B2B: "#/f/WMS-2301", B2D: "#/f/WMS-2302", FBA: "#/f/WMS-2303" }[type];
+        if (route && /WMS-23/.test(location.hash || "")) location.hash = route;
+        else { uiState.soType = type; uiState.soPage = 1; rerender(); }
+      };
+    });
     click("soViewClose", () => { closeForms(); rerender(); restoreScroll(); });
     click("soActCancel", () => requestClose(rerender));
     click("soActSave", () => ctx.run(() => {
@@ -642,7 +667,7 @@
       window.WMS_FLOW_MODAL_ESC = true;
       document.addEventListener("keydown", (ev) => {
         if (ev.key !== "Escape") return;
-        if (!/^#\/f\/WMS-05|^#\/f\/WMS-082|^#\/f\/WMS-09|^#\/f\/WMS-100[34]|^#\/f\/WMS-13/.test(location.hash || "")) return;
+        if (!/^#\/f\/WMS-05|^#\/f\/WMS-082|^#\/f\/WMS-09|^#\/f\/WMS-100[34]|^#\/f\/WMS-13|^#\/f\/WMS-22|^#\/f\/WMS-23|^#\/f\/WMS-24|^#\/f\/WMS-2601/.test(location.hash || "")) return;
         if (!document.querySelector(".modal-mask")) return;
         if (uiState.discardOpen || uiState.confirm) {
           uiState.discardOpen = false;
@@ -674,7 +699,18 @@
     "#/f/WMS-0903": transferTransitPage,
     "#/f/WMS-0904": transferInPage,
     "#/f/WMS-1003": defectPage,
+    "#/f/WMS-2601": defectPage,
     "#/f/WMS-1004": supplierPage,
+    "#/f/WMS-2201": purchasePage,
+    "#/f/WMS-2202": purchasePage,
+    "#/f/WMS-2203": purchasePage,
+    "#/f/WMS-2205": purchasePage,
+    "#/f/WMS-2301": salesPage,
+    "#/f/WMS-2302": salesPage,
+    "#/f/WMS-2303": salesPage,
+    "#/f/WMS-2304": prodPage,
+    "#/f/WMS-2305": prodPage,
+    "#/f/WMS-2306": prodPage,
     "#/f/WMS-1301": () => reportPage("WMS-1301"),
     "#/f/WMS-1302": () => reportPage("WMS-1302"),
     "#/f/WMS-1303": () => reportPage("WMS-1303"),

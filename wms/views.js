@@ -1,88 +1,305 @@
 (function () {
   const legacy = {
-    "WMS-0106": "#/audit", "WMS-0201": "#/home",
+    "WMS-0106": "#/audit", "WMS-0201": "#/home", "WMS-2001": "#/home",
     "WMS-0304": "#/products", "WMS-0306": "#/oem", "WMS-0309": "#/dg",
-    "WMS-0403": "#/schemes", "WMS-0405": "#/scan",
+    "WMS-0403": "#/schemes", "WMS-0405": "#/scan", "WMS-2705": "#/scan",
     "WMS-0501": "#/asn", "WMS-0502": "#/asn", "WMS-0503": "#/asn", "WMS-0504": "#/asn", "WMS-0505": "#/asn",
     "WMS-0506": "#/inbound", "WMS-0509": "#/opening"
   };
   const groups = [
-    ["库存管理", ["WMS-0601", "WMS-0609", "WMS-0602", "WMS-0603", "WMS-0606", "WMS-0608", "WMS-0605", "WMS-0607", "WMS-0604", "WMS-0610"]],
-    ["入库管理", ["WMS-0506", "WMS-0501", "WMS-0507"]],
-    ["出库管理", ["WMS-0820", "WMS-0821", "WMS-0822"]],
-    ["调拨管理", ["WMS-0901", "WMS-0902", "WMS-0904", "WMS-0903"]],
-    ["品质处理", ["WMS-1003", "WMS-1004"]],
-    ["售后管理", ["WMS-1501", "WMS-1502", "WMS-1503", "WMS-1504", "WMS-1505", "WMS-1506"]],
-    ["报表中心", ["WMS-1301", "WMS-1302", "WMS-1303", "WMS-1304", "WMS-1305"]],
+    ["工作台", ["WMS-2001"]],
     ["基础资料", {
       subgroups: [
-        ["仓储管理", ["WMS-0301", "WMS-0302", "WMS-0303", "WMS-0311"]],
-        ["包材管理", ["WMS-0401", "WMS-0402"]]
+        ["仓储资料", ["WMS-0301", "WMS-0302", "WMS-0303", "WMS-0311"]],
+        ["产品资料", ["WMS-1603", "WMS-0305", "WMS-0307", "WMS-0308"]],
+        ["包装资料", ["WMS-0401", "WMS-2101", "WMS-0402", "WMS-2707"]],
+        ["产品业务属性", ["WMS-0306", "WMS-0309", "WMS-2103"]],
+        ["作业设备", ["WMS-0310", "WMS-2104"]],
+        ["客户资料", ["WMS-1601", "WMS-1602"]]
       ]
     }],
-    ["其他", ["WMS-1601", "WMS-1602", "WMS-1603"]]
+    ["入库管理", {
+      subgroups: [
+        ["采购入库", ["WMS-2201", "WMS-2202", "WMS-2203", "WMS-2204", "WMS-2205"]],
+        ["生产入库", ["WMS-0506", "WMS-2206"]],
+        ["其他入库", ["WMS-0507", "WMS-2207", "WMS-0508"]],
+        ["入库明细", ["WMS-2208", "WMS-2209"]]
+      ]
+    }],
+    ["出库管理", {
+      subgroups: [
+        ["销售出库", ["WMS-2301", "WMS-2302", "WMS-2303"]],
+        ["生产领料出库", ["WMS-2304", "WMS-2305", "WMS-2306"]],
+        ["其他出库", ["WMS-2307", "WMS-2308", "WMS-0822"]],
+        ["出库明细", ["WMS-2309", "WMS-2310"]]
+      ]
+    }],
+    ["调拨管理", ["WMS-0901", "WMS-0902", "WMS-0903", "WMS-0904", "WMS-2401"]],
+    ["库存管理", {
+      subgroups: [
+        ["库存查询", ["WMS-2501", "WMS-2502", "WMS-2503", "WMS-0602"]],
+        ["库存作业", ["WMS-0604", "WMS-2504", "WMS-0605"]],
+        ["库存盘点", ["WMS-2505", "WMS-2506", "WMS-2507"]],
+        ["库存调整", ["WMS-0608", "WMS-2508"]],
+        ["库存初始化", ["WMS-2509"]],
+        ["物料库存", ["WMS-0609", "WMS-2510", "WMS-2511"]]
+      ]
+    }],
+    ["质量与异常管理", {
+      subgroups: [
+        ["退货管理", ["WMS-1501", "WMS-1004"]],
+        ["不良品管理", ["WMS-1003", "WMS-2601"]],
+        ["仓储异常", ["WMS-1001", "WMS-1002", "WMS-1006"]]
+      ]
+    }],
+    ["合规与追溯", {
+      subgroups: [
+        ["DG危险品管理", ["WMS-1101", "WMS-1102", "WMS-1103"]],
+        ["DPP协同", ["WMS-1201", "WMS-1202", "WMS-1203", "WMS-1204"]],
+        ["产品追溯", ["WMS-2801", "WMS-1005", "WMS-0603"]]
+      ]
+    }],
+    ["报表中心", ["WMS-1302", "WMS-1303", "WMS-1301", "WMS-2802", "WMS-1305", "WMS-2803"]],
+    ["系统管理", ["WMS-0105", "WMS-2901", "WMS-0106", "WMS-2902", "WMS-0103", "WMS-0107", "WMS-1401", "WMS-1406"]]
   ];
   const menuNames = {
+    "WMS-2001": "仓库运营工作台",
+    "WMS-2002": "多仓库存总览",
+    "WMS-2003": "异常预警中心",
+    "WMS-2004": "个人任务",
     "WMS-0301": "仓库管理",
     "WMS-0302": "库区管理",
     "WMS-0303": "库位管理",
     "WMS-0311": "仓储结构总览",
+    "WMS-1603": "产品档案",
+    "WMS-0305": "产品规格与尺寸",
+    "WMS-0307": "组合品管理",
+    "WMS-0308": "产品条码管理",
     "WMS-0401": "包材档案",
-    "WMS-0402": "包材方案",
+    "WMS-2101": "包材分类",
+    "WMS-0405": "扫码即查包装",
+    "WMS-2102": "包材档案",
+    "WMS-0306": "客户标/OEM标规则",
+    "WMS-0309": "DG危险品属性",
+    "WMS-2103": "产品特殊仓储属性",
+    "WMS-0310": "PDA设备",
+    "WMS-2104": "拣货车及相关设备",
+    "WMS-1601": "客户管理",
+    "WMS-1602": "客户标识",
+    "WMS-2201": "到货预约",
+    "WMS-2202": "到货登记",
+    "WMS-2203": "收货管理",
+    "WMS-2204": "待检库存",
+    "WMS-2205": "上架管理",
     "WMS-0501": "采购入库",
-    "WMS-0506": "成品入库",
-    "WMS-0507": "退货入库",
-    "WMS-0601": "库存查询",
-    "WMS-0609": "包材库存",
-    "WMS-0602": "箱库存",
-    "WMS-0603": "库存流水",
-    "WMS-0604": "移库管理",
-    "WMS-0605": "库存冻结",
-    "WMS-0606": "库存盘点",
-    "WMS-0607": "库存预警",
-    "WMS-0608": "库存调整",
-    "WMS-0610": "在途库存",
+    "WMS-0506": "生产完工入库",
+    "WMS-2206": "生产退料入库",
+    "WMS-0507": "销售退货入库",
+    "WMS-2207": "截单回库",
+    "WMS-0508": "其他入库",
+    "WMS-2208": "入库单查询",
+    "WMS-2209": "入库记录查询",
+    "WMS-2301": "B2B出库",
+    "WMS-2302": "B2D出库",
+    "WMS-2303": "FBA出库",
     "WMS-0820": "销售出库",
+    "WMS-2304": "生产领料需求",
+    "WMS-2305": "生产领料执行",
+    "WMS-2306": "领料记录",
     "WMS-0821": "生产领料出库",
+    "WMS-2307": "样品出库",
+    "WMS-2308": "报废出库",
     "WMS-0822": "其他出库",
-    "WMS-0901": "调拨单管理",
+    "WMS-2309": "出库单查询",
+    "WMS-2310": "出库记录查询",
+    "WMS-0901": "调拨计划",
     "WMS-0902": "调拨出库",
-    "WMS-0903": "调拨在途跟踪",
+    "WMS-0903": "在途管理",
     "WMS-0904": "调拨入库",
-    "WMS-1003": "不良品管理",
-    "WMS-1004": "供应商退货出库",
-    "WMS-1501": "RMA 主单",
+    "WMS-2401": "调拨差异与对账",
+    "WMS-0610": "在途库存",
+    "WMS-2501": "多仓库存查询",
+    "WMS-2502": "SKU库存查询",
+    "WMS-2503": "批次库存查询",
+    "WMS-0601": "库存查询",
+    "WMS-0602": "箱库存查询",
+    "WMS-0604": "移库管理",
+    "WMS-2504": "库位调整",
+    "WMS-0605": "库存冻结与解冻",
+    "WMS-2505": "盘点计划",
+    "WMS-2506": "盘点任务",
+    "WMS-2507": "盘点差异处理",
+    "WMS-0606": "库存盘点",
+    "WMS-0608": "库存调整单",
+    "WMS-2508": "库存调整记录",
+    "WMS-2509": "期初库存导入",
+    "WMS-0609": "包材库存",
+    "WMS-2510": "标签库存",
+    "WMS-2511": "其他物料库存",
+    "WMS-2701": "包材档案",
+    "WMS-2702": "包装方案",
+    "WMS-2703": "包装方案推荐与匹配",
+    "WMS-2704": "包装方案导入与审核",
+    "WMS-2705": "扫码即查包装",
+    "WMS-2706": "混装包装计算",
+    "WMS-2707": "包装分析",
+    "WMS-0402": "包装方案",
+    "WMS-1501": "客户退货管理",
     "WMS-1502": "签收管理",
     "WMS-1503": "清点管理",
     "WMS-1504": "检测管理",
     "WMS-1505": "报废管理",
     "WMS-1506": "费用管理",
-    "WMS-1301": "库存报表",
+    "WMS-1004": "供应商退货管理",
+    "WMS-1003": "不良品库存",
+    "WMS-2601": "不良品处理",
+    "WMS-1001": "出库异常管理",
+    "WMS-1002": "订单截单管理",
+    "WMS-1006": "作业留证",
+    "WMS-1101": "DG出库合规校验",
+    "WMS-1102": "DG标签与文件",
+    "WMS-1103": "危险品库存隔离",
+    "WMS-1201": "DPP码信息查询",
+    "WMS-1202": "DPP出库校验",
+    "WMS-1203": "DPP码绑定信息",
+    "WMS-1204": "DPP状态同步",
+    "WMS-2801": "批次追溯",
+    "WMS-1005": "序列号追溯",
+    "WMS-0603": "出入库记录追溯",
     "WMS-1302": "入库报表",
     "WMS-1303": "出库报表",
-    "WMS-1304": "库存流水报表",
-    "WMS-1305": "仓库作业统计",
-    "WMS-1601": "客户管理",
-    "WMS-1602": "客户标识",
-    "WMS-1603": "商品档案"
+    "WMS-1301": "库存报表",
+    "WMS-2802": "库龄与周转分析",
+    "WMS-1305": "作业效率分析",
+    "WMS-2803": "质量异常分析",
+    "WMS-0105": "用户管理",
+    "WMS-2901": "角色权限",
+    "WMS-0106": "操作日志",
+    "WMS-2902": "编码规则",
+    "WMS-0103": "打印模板",
+    "WMS-0107": "多语言与时区",
+    "WMS-1401": "系统接口",
+    "WMS-1406": "消息通知"
+  };
+  const hashGroup = {
+    "#/home": "工作台",
+    "#/f/WMS-0501": "入库管理",
+    "#/f/WMS-0820": "出库管理",
+    "#/f/WMS-0821": "出库管理",
+    "#/f/WMS-0402": "基础资料",
+    "#/f/WMS-0405": "基础资料",
+    "#/scan": "基础资料",
+    "#/f/WMS-2102": "基础资料",
+    "#/f/WMS-2701": "基础资料",
+    "#/f/WMS-2702": "基础资料",
+    "#/f/WMS-2703": "基础资料",
+    "#/f/WMS-2704": "基础资料",
+    "#/f/WMS-2705": "基础资料",
+    "#/f/WMS-2706": "基础资料",
+    "#/f/WMS-2707": "基础资料",
+    "#/f/WMS-0601": "库存管理",
+    "#/f/WMS-0606": "库存管理",
+    "#/f/WMS-0607": "工作台",
+    "#/f/WMS-0610": "调拨管理",
+    "#/f/WMS-1502": "质量与异常管理",
+    "#/f/WMS-1503": "质量与异常管理",
+    "#/f/WMS-1504": "质量与异常管理",
+    "#/f/WMS-1505": "质量与异常管理",
+    "#/f/WMS-1506": "质量与异常管理"
   };
   function routeItem(id) {
-    const f = WMS_FEATURES.find((x) => x.id === id);
-    return ["#/f/" + id, menuNames[id] || f.name];
+    if (id === "WMS-2001") return ["#/home", menuNames[id] || "仓库运营工作台"];
+    const f = (window.WMS_FEATURES || []).find((x) => x.id === id);
+    return ["#/f/" + id, menuNames[id] || (f && f.name) || id];
   }
   window.WMS_LEGACY_HASH = legacy;
+  window.WMS_MENU_NAMES = menuNames;
+  window.WMS_HASH_GROUP = hashGroup;
+  window.WMS_TITLE = function (id) {
+    const hash = location.hash || "";
+    const cur = hash.indexOf("#/f/") === 0 ? hash.slice(4) : (hash === "#/home" || hash === "" ? "WMS-2001" : "");
+    if (cur && menuNames[cur]) return menuNames[cur];
+    if (id && menuNames[id]) return menuNames[id];
+    const f = (window.WMS_FEATURES || []).find((x) => x.id === id);
+    return (f && f.name) || id || "";
+  };
   window.WMS_ROUTES = groups.map(([name, spec]) => {
+    if (name === "工作台") return [name, [["#/home", "工作台"]]];
     if (Array.isArray(spec)) return [name, spec.map(routeItem)];
     const items = spec.subgroups.flatMap(([, ids]) => ids.map(routeItem));
     items.subgroups = spec.subgroups.map(([sub, ids]) => [sub, ids.map(routeItem)]);
     return [name, items];
   });
+  const groupMeta = {
+    工作台: { id: "workbench", icon: "workbench" },
+    基础资料: { id: "master", icon: "master" },
+    入库管理: { id: "inbound", icon: "inbound" },
+    出库管理: { id: "outbound", icon: "outbound" },
+    调拨管理: { id: "transfer", icon: "transfer" },
+    库存管理: { id: "inventory", icon: "inventory" },
+    包装管理: { id: "packing", icon: "packing" },
+    质量与异常管理: { id: "quality", icon: "quality" },
+    合规与追溯: { id: "compliance", icon: "compliance" },
+    报表中心: { id: "reports", icon: "reports" },
+    系统管理: { id: "system", icon: "system" }
+  };
+  const subgroupIcons = {
+    仓储资料: "warehouse",
+    产品资料: "product",
+    包装资料: "packdata",
+    产品业务属性: "attrs",
+    作业设备: "device",
+    客户资料: "customer",
+    采购入库: "purchase",
+    生产入库: "produceIn",
+    其他入库: "otherIn",
+    入库明细: "inDetail",
+    销售出库: "salesOut",
+    生产领料出库: "pickOut",
+    其他出库: "otherOut",
+    出库明细: "outDetail",
+    库存查询: "stockQuery",
+    库存作业: "stockOps",
+    库存盘点: "stockCount",
+    库存调整: "stockAdjust",
+    库存初始化: "stockInit",
+    物料库存: "materialStock",
+    退货管理: "returns",
+    不良品管理: "defective",
+    仓储异常: "exception",
+    DG危险品管理: "dg",
+    DPP协同: "dpp",
+    产品追溯: "trace"
+  };
+  function pageNode(fid) {
+    const item = routeItem(fid);
+    return { id: fid, name: item[1], icon: "", path: item[0], children: [], permission: "" };
+  }
+  window.WMS_MENU_TREE = groups.map(([name, spec]) => {
+    const meta = groupMeta[name] || { id: name, icon: "workbench" };
+    const node = { id: meta.id, name, icon: meta.icon, path: "", permission: "", children: [] };
+    if (name === "工作台") {
+      node.path = "#/home";
+      return node;
+    }
+    if (Array.isArray(spec)) node.children = spec.map(pageNode);
+    else {
+      node.children = spec.subgroups.map(([sub, ids]) => ({
+        id: meta.id + ":" + sub,
+        name: sub,
+        icon: subgroupIcons[sub] || "",
+        path: "",
+        permission: "",
+        children: ids.map(pageNode)
+      }));
+    }
+    return node;
+  });
 
   function ui() { return window.WMS_UI; }
   function feat(id) { return WMS_FEATURES.find((x) => x.id === id); }
   function head(id, body) {
-    const f = feat(id);
-    return ui().layout(f.name, "", body);
+    return ui().layout(window.WMS_TITLE(id), "", body);
   }
   function btn(label, op, extra) { return `<button type="button" class="btn" data-op="${op}" ${extra || ""}>${label}</button>`; }
   function opBtn(label, op, extra, bad) { return `<button type="button" class="linkish${bad ? " bad" : ""}" data-op="${op}" ${extra || ""}>${label}</button>`; }
@@ -204,7 +421,6 @@
 
   const pages = {};
   WMS_FEATURES.forEach((f) => {
-    if (f.id === "WMS-0308") return;
     pages["#/f/" + f.id] = () => renderFeature(f.id);
   });
 
@@ -235,7 +451,7 @@
     }
     if (id === "WMS-0305") return head(id, `<div class="form-grid panel"><label><span class="lbl">型号<span class="req">*</span></span><input id="mSku" value="CS-EFT822SL" /></label><label><span class="lbl">长 mm<span class="req">*</span></span><input id="mL" value="66" /></label><label><span class="lbl">宽 mm<span class="req">*</span></span><input id="mW" value="37" /></label><label><span class="lbl">高 mm<span class="req">*</span></span><input id="mH" value="19" /></label><label><span class="lbl">净重 g<span class="req">*</span></span><input id="mG" value="172" /></label></div><div class="toolbar block-gap">${btn("保存测量", "measure")}</div><p class="muted">清单写明差异大于 5% 时预警。这里按清单的 5%。</p>${ui().table(["型号", "长", "宽", "高", "重量", "超差"], state.measurements.map((m) => `<tr><td>${m.sku}</td><td class="num">${m.l}</td><td class="num">${m.w}</td><td class="num">${m.h}</td><td class="num">${m.netG}</td><td>${m.over ? "是" : "否"}</td></tr>`))}`);
     if (id === "WMS-0307") return head(id, ui().table(["组合品", "名称", "子件"], state.combos.map((c) => `<tr><td>${c.id}</td><td>${c.name}</td><td>${c.lines.map((l) => l.sku + "×" + l.qty).join("，")}</td></tr>`)));
-    if (id === "WMS-0310") return head(id, ui().table(["设备", "类型", "规格", "仓库", "打印机"], state.devices.map((d) => `<tr><td>${d.code}</td><td>${d.kind}</td><td>${d.spec}</td><td>${d.wh}</td><td>${d.printer || "—"}</td></tr>`)));
+    if (id === "WMS-0310") return head(id, ui().table(["设备", "类型", "规格", "仓库", "打印机"], state.devices.filter((d) => d.kind === "PDA" || /PDA/.test(d.kind || "")).map((d) => `<tr><td>${d.code}</td><td>${d.kind}</td><td>${d.spec}</td><td>${d.wh}</td><td>${d.printer || "—"}</td></tr>`)));
     if (id === "WMS-0404") return head(id, `<div class="toolbar"><input id="impScheme" value="CS-EFT822SL,PB-DOOR,6,CT-A,4" /><button type="button" class="btn" data-op="importScheme">导入并提交审核</button></div><p class="muted">格式：型号,产品盒,小盒装数,外箱,外箱装数。导入后为待审核。</p>`);
     if (id === "WMS-0406") return head(id, `<textarea id="mixText" class="full" rows="4">CS-18650-3000,20\nCS-21700-5000,6</textarea><div class="toolbar block-gap">${btn("计算混装", "mix")}</div><div id="mixResult"></div>`);
     if (id === "WMS-0407" || id === "WMS-0609") return head(id, `${ui().table(["编码", "仓库", "库存", "安全库存"], state.materialStock.map((r) => `<tr><td>${r.code}</td><td>${r.wh}</td><td class="num">${r.qty}</td><td class="num">${r.safety}</td></tr>`))}<div class="toolbar block-gap"><input id="issueCode" value="SB-50" /><input id="issueQty" value="2" /><button type="button" class="btn" data-op="issue">领用</button></div>`);

@@ -20,7 +20,7 @@
   function esc(v) { return ui().esc(v); }
   function kit() { return window.WMS_KIT; }
   function feat(id) { return WMS_FEATURES.find((x) => x.id === id); }
-  function head(id, body) { return ui().layout(feat(id).name, "", body); }
+  function head(id, body) { return ui().layout(window.WMS_TITLE ? window.WMS_TITLE(id) : feat(id).name, "", body); }
   function val(id) { const el = document.getElementById(id); return el ? el.value : ""; }
   function whName(code) { const w = S().warehouses.find((x) => x.code === code); return w ? w.name : code; }
   function zoneName(code) { const z = S().zones.find((x) => x.code === code); return z ? z.name : code; }
@@ -39,14 +39,10 @@
     return `<div class="pager"><span class="muted">共 ${info.total} 条</span><button type="button" class="btn secondary" data-spage="${kind}" data-dir="-1" ${info.page <= 1 ? "disabled" : ""}>上一页</button><span>${info.page} / ${info.pages}</span><button type="button" class="btn secondary" data-spage="${kind}" data-dir="1" ${info.page >= info.pages ? "disabled" : ""}>下一页</button></div>`;
   }
   function field(id, label, value, req, extra) {
-    return `<label><span class="lbl">${label}${req ? '<span class="req">*</span>' : ""}</span><input id="${id}" value="${esc(value ?? "")}" ${extra || ""} /></label>`;
+    return kit().field(id, label, value, req, extra);
   }
   function select(id, label, value, options, req) {
-    return `<label><span class="lbl">${label}${req ? '<span class="req">*</span>' : ""}</span><select id="${id}">${options.map((o) => {
-      const v = typeof o === "string" ? o : o.value;
-      const t = typeof o === "string" ? o : o.label;
-      return `<option value="${esc(v)}" ${String(value) === String(v) ? "selected" : ""}>${esc(t)}</option>`;
-    }).join("")}</select></label>`;
+    return kit().select(id, label, value, options, req);
   }
   function download(name, rows) {
     const csv = "\uFEFF" + rows.map((r) => r.map((c) => `"${String(c ?? "").replace(/"/g, '""')}"`).join(",")).join("\n");
@@ -119,7 +115,34 @@
     return Object.keys(map).map((k) => map[k]);
   }
 
+  const Q_HASH = {
+    "WMS-2501": { dim: "仓库" },
+    "WMS-2502": { dim: "SKU" },
+    "WMS-2503": { dim: "批次" },
+    "WMS-2204": { dim: "明细", status: "qc_hold" },
+    "WMS-2509": { dim: "明细", open: true }
+  };
+  let lastStockHash = "";
+  function applyStockHash() {
+    const hash = location.hash || "";
+    if (hash === lastStockHash) return;
+    lastStockHash = hash;
+    const id = hash.indexOf("#/f/") === 0 ? hash.slice(4) : "";
+    const preset = Q_HASH[id];
+    if (!preset) {
+      if (id === "WMS-0601") { uiState.qDim = "明细"; uiState.qStatus = ""; }
+      return;
+    }
+    uiState.qDim = preset.dim || "明细";
+    uiState.qStatus = preset.status || "";
+    uiState.qPage = 1;
+    if (preset.open) {
+      uiState.openPanel = true;
+      uiState.openText = uiState.openText || "仓库,库区,库位,SKU,批次,库存状态,库存数量,箱号,备注,商品类型,客户标\nWH001,WH001-STO,WH001-01-A2,CS-18650-3000,US-OPEN-001,可用,24,,期初补录,标准品,CS";
+    }
+  }
   function queryPage() {
+    applyStockHash();
     if (!window.WMS_STOCK || typeof WMS_STOCK.detailRows !== "function") {
       return head("WMS-0601", `<div class="flash err">库存数据未能加载，请刷新页面后重试。</div>`);
     }
@@ -607,6 +630,7 @@
   }
 
   function closeForms() {
+    lastStockHash = "";
     uiState.openPanel = false; uiState.openPreview = null; uiState.qView = ""; uiState.qAssign = null; uiState.asCust = ""; uiState.cView = "";
     uiState.mForm = false; uiState.mView = ""; uiState.fForm = false; uiState.fUnfreeze = ""; uiState.fView = "";
     uiState.nForm = false; uiState.nView = ""; uiState.aForm = false; uiState.aView = ""; uiState.sForm = false; uiState.sBatch = false;
@@ -633,7 +657,7 @@
   }
 
   function bind(ctx) {
-    if (!/^#\/f\/WMS-06/.test(location.hash || "")) return;
+    if (!/^#\/f\/WMS-06|^#\/f\/WMS-25|^#\/f\/WMS-2204/.test(location.hash || "")) return;
     const rerender = () => ctx.render();
     const click = (id, fn) => { const el = document.getElementById(id); if (el) el.onclick = fn; };
     document.querySelectorAll("[data-spage]").forEach((btn) => {
@@ -809,7 +833,7 @@
       window.WMS_STOCK_MODAL_ESC = true;
       document.addEventListener("keydown", (ev) => {
         if (ev.key !== "Escape") return;
-        if (!/^#\/f\/WMS-06/.test(location.hash || "")) return;
+        if (!/^#\/f\/WMS-06|^#\/f\/WMS-25|^#\/f\/WMS-2204/.test(location.hash || "")) return;
         if (!document.querySelector(".modal-mask")) return;
         if (uiState.discardOpen || uiState.confirm) {
           uiState.discardOpen = false;
@@ -839,7 +863,16 @@
     "#/f/WMS-0607": alertPage,
     "#/f/WMS-0608": adjustPage,
     "#/f/WMS-0609": materialPage,
-    "#/f/WMS-0610": transitPage
+    "#/f/WMS-0610": transitPage,
+    "#/f/WMS-2501": queryPage,
+    "#/f/WMS-2502": queryPage,
+    "#/f/WMS-2503": queryPage,
+    "#/f/WMS-2204": queryPage,
+    "#/f/WMS-2504": movePage,
+    "#/f/WMS-2505": countPage,
+    "#/f/WMS-2506": countPage,
+    "#/f/WMS-2507": countPage,
+    "#/f/WMS-2509": queryPage
   });
   window.WMS_STOCK_BIND = bind;
   window.WMS_STOCK_RESET = closeForms;
