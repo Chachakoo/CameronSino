@@ -30,10 +30,9 @@
   function warehouse(state, code) { return (state.warehouses || []).find((w) => w.code === code); }
   function location(state, code) { return (state.locations || []).find((l) => l.code === code); }
   function zoneOf(state, code) { return (state.zones || []).find((z) => z.code === code); }
-  function customerLabel(state, sku) {
-    const p = product(state, sku);
-    if (!p) return "CS";
-    if (p.oem) return p.customer || "OEM";
+  function customerLabel(state, sku, row) {
+    if (row && window.WMS_BIZ) return WMS_BIZ.label(row);
+    if (window.WMS_BIZ && sku && typeof sku === "object") return WMS_BIZ.label(sku);
     return "CS";
   }
   function statusKey(value) {
@@ -47,7 +46,7 @@
   function stamp(row) { row.updatedAt = now(); }
 
   function findInv(state, key) {
-    return state.inventory.find((r) => r.wh === key.wh && r.cell === key.cell && r.sku === key.sku && r.batch === key.batch && r.status === key.status);
+    return state.inventory.find((r) => r.wh === key.wh && r.cell === key.cell && r.sku === key.sku && r.batch === key.batch && r.status === key.status && (!window.WMS_BIZ || WMS_BIZ.match(r, key)));
   }
   function qtyAt(state, key) {
     const row = findInv(state, key);
@@ -82,12 +81,14 @@
   function detailRows(state) {
     const map = {};
     (state.inventory || []).forEach((r) => {
-      const key = [r.wh, r.zone, r.cell, r.sku, r.batch].join("|");
+      const dim = window.WMS_BIZ ? WMS_BIZ.dims(r) : { bizType: r.bizType || "标准品", custCode: r.custCode || "CS", custMark: r.custMark || "" };
+      const key = [r.wh, r.zone, r.cell, r.sku, r.batch, dim.bizType, dim.custCode].join("|");
       if (!map[key]) {
         map[key] = {
           key, wh: r.wh, zone: r.zone, cell: r.cell, sku: r.sku, batch: r.batch,
           name: (product(state, r.sku) || {}).name || r.sku,
-          label: customerLabel(state, r.sku),
+          bizType: dim.bizType, custCode: dim.custCode, custMark: dim.custMark,
+          label: dim.custCode,
           available: 0, locked: 0, frozen: 0, qc: 0, pending: 0, defective: 0, transit: 0,
           updatedAt: r.updatedAt || ""
         };
@@ -146,7 +147,7 @@
     const seen = {};
     body.forEach((cols, idx) => {
       const lineNo = (/仓库|SKU|库位/.test(head) ? idx + 2 : idx + 1);
-      const [wh, zone, cell, sku, batch, statusText, qtyText, carton, remark] = cols;
+      const [wh, zone, cell, sku, batch, statusText, qtyText, carton, remark, bizTypeText, custCodeText, custMarkText] = cols;
       const qty = Number(qtyText);
       const fail = (msg) => errors.push({ line: lineNo, msg, raw: cols.join(",") });
       if (!warehouse(state, wh)) return fail("仓库不存在");
@@ -161,13 +162,18 @@
       if (qty === 0) return fail("库存数量必须大于 0");
       const status = statusKey(statusText || "可用");
       if (!STATUS_NAME[status]) return fail("库存状态无效");
-      const dim = [wh, cell, sku, batch, status].join("|");
+      const dimInfo = window.WMS_BIZ ? WMS_BIZ.parseBiz({ bizType: bizTypeText || "标准品", custCode: custCodeText, custMark: custMarkText }) : { bizType: "标准品", custCode: "CS", custMark: "" };
+      if (window.WMS_BIZ) {
+        try { WMS_BIZ.assertForm(state, dimInfo, { inbound: true }); } catch (err) { return fail(err.message); }
+        try { if (status === "available") WMS_BIZ.assertOemLoc(state, cell, dimInfo.bizType); } catch (err) { return fail(err.message); }
+      }
+      const dim = [wh, cell, sku, batch, status, dimInfo.bizType, dimInfo.custCode].join("|");
       if (seen[dim]) {
         seen[dim].qty += qty;
         seen[dim].merged = true;
         return;
       }
-      const row = { line: lineNo, wh, zone: z.code, cell, sku, batch, status, qty, carton: carton || "", remark: remark || "", merged: false };
+      const row = { line: lineNo, wh, zone: z.code, cell, sku, batch, status, qty, carton: carton || "", remark: remark || "", bizType: dimInfo.bizType, custCode: dimInfo.custCode, custMark: dimInfo.custMark, merged: false };
       seen[dim] = row;
       ok.push(row);
     });
@@ -181,7 +187,8 @@
     preview.ok.forEach((row) => {
       WMS.addStock(state, {
         wh: row.wh, zone: row.zone, cell: row.cell, sku: row.sku, batch: row.batch,
-        status: row.status, qty: row.qty, updatedAt: now()
+        status: row.status, qty: row.qty, updatedAt: now(),
+        bizType: row.bizType, custCode: row.custCode, custMark: row.custMark
       }, "期初", docNo);
       if (row.carton) {
         const exists = (state.cartons || []).some((c) => c.id === row.carton);
@@ -189,7 +196,8 @@
           state.cartons.unshift({
             id: row.carton, wh: row.wh, zone: row.zone, cell: row.cell, sku: row.sku, qty: row.qty,
             batch: row.batch, scheme: "", schemeVer: 1, grossG: 0, size: "", dpp: "", packedAt: now(),
-            status: "在库", lines: [{ sku: row.sku, batch: row.batch, qty: row.qty }]
+            status: "在库", bizType: row.bizType, custCode: row.custCode, custMark: row.custMark,
+            lines: [{ sku: row.sku, batch: row.batch, qty: row.qty, bizType: row.bizType, custCode: row.custCode, custMark: row.custMark }]
           });
         }
       }
@@ -214,22 +222,29 @@
       if (carton.cell !== from.code) throw new Error("箱号不在源库位");
       sku = carton.sku;
       batch = carton.batch || (carton.lines && carton.lines[0] && carton.lines[0].batch) || "";
+      form.bizType = carton.bizType; form.custCode = carton.custCode; form.custMark = carton.custMark;
     } else if (kind === "整库位移库") {
       const rows = state.inventory.filter((r) => r.cell === from.code && r.status === "available" && r.qty > 0);
       if (!rows.length) throw new Error("源库位没有可移动的可用库存");
       sku = rows[0].sku;
       batch = rows[0].batch;
+      form.bizType = rows[0].bizType; form.custCode = rows[0].custCode; form.custMark = rows[0].custMark;
+      form._src = rows[0];
     } else {
       if (!sku || !batch) throw new Error("请选择 SKU 和批次");
       if (!qty || qty <= 0) throw new Error("移库数量必须大于 0");
-      const src = findInv(state, { wh: from.wh, cell: from.code, sku, batch, status: "available" });
+      const src = findInv(state, { wh: from.wh, cell: from.code, sku, batch, status: "available", bizType: form.bizType, custCode: form.custCode });
       if (!src) throw new Error("源库位没有对应 SKU 及批次库存");
       if (qty > src.qty) throw new Error("移库数量不能超过源库位可移动数量");
+      form._src = src;
     }
+    const srcDim = form._src || findInv(state, { wh: from.wh, cell: from.code, sku, batch, status: "available", bizType: form.bizType, custCode: form.custCode }) || {};
+    if (window.WMS_BIZ && kind === "散件移库") WMS_BIZ.assertOemLoc(state, to.code, (srcDim.bizType || form.bizType || "标准品"));
     const id = nextId(state, "MV");
     const doc = {
       id, kind, wh: from.wh, fromZone: from.zone, from: from.code, toZone: to.zone, to: to.code,
       sku, batch, qty: kind === "散件移库" ? qty : 0, carton: cartonId,
+      bizType: srcDim.bizType || form.bizType || "标准品", custCode: srcDim.custCode || form.custCode || "CS", custMark: srcDim.custMark || form.custMark || "",
       maker: user(state).name, user: "", createdAt: now(), finishedAt: "",
       status: "待确认", remark: form.remark || ""
     };
@@ -238,13 +253,14 @@
     return id;
   }
 
-  function movePiece(state, doc, sku, batch, qty) {
-    const src = findInv(state, { wh: doc.wh, cell: doc.from, sku, batch, status: "available" });
+  function movePiece(state, doc, sku, batch, qty, srcRow) {
+    const src = srcRow || findInv(state, { wh: doc.wh, cell: doc.from, sku, batch, status: "available", bizType: doc.bizType, custCode: doc.custCode });
     if (!src || src.qty < qty) throw new Error("源库位可用库存不足");
     const target = assertLoc(state, doc.to, doc.wh);
+    if (window.WMS_BIZ) WMS_BIZ.assertOemLoc(state, target.code, src.bizType || doc.bizType);
     assertCapacity(state, target, qty);
     WMS.removeStock(state, src, qty, "移库转出", doc.id);
-    WMS.addStock(state, { wh: doc.wh, zone: target.zone, cell: target.code, sku, batch, status: "available", qty }, "移库转入", doc.id);
+    WMS.addStock(state, { wh: doc.wh, zone: target.zone, cell: target.code, sku, batch, status: "available", qty, bizType: src.bizType, custCode: src.custCode, custMark: src.custMark }, "移库转入", doc.id);
   }
 
   function confirmMove(state, id) {
@@ -264,7 +280,7 @@
     } else if (doc.kind === "整库位移库") {
       const rows = state.inventory.filter((r) => r.cell === doc.from && r.status === "available" && r.qty > 0).map(clone);
       if (!rows.length) throw new Error("源库位没有可移动库存");
-      rows.forEach((row) => movePiece(state, doc, row.sku, row.batch, row.qty));
+      rows.forEach((row) => movePiece(state, doc, row.sku, row.batch, row.qty, row));
       state.cartons.filter((c) => c.cell === doc.from && c.status === "在库").forEach((c) => { c.cell = doc.to; c.zone = doc.toZone; });
     } else {
       movePiece(state, doc, doc.sku, doc.batch, Number(doc.qty));
@@ -296,19 +312,21 @@
       const carton = state.cartons.find((c) => c.id === form.carton);
       if (!carton || carton.status !== "在库") throw new Error("箱号不存在或不在库");
       cell = carton.cell; sku = carton.sku; batch = carton.batch || (carton.lines[0] && carton.lines[0].batch); wh = carton.wh;
+      form.bizType = carton.bizType; form.custCode = carton.custCode; form.custMark = carton.custMark;
     }
     const loc = assertLoc(state, cell, wh);
-    const src = findInv(state, { wh: loc.wh, cell: loc.code, sku, batch, status: "available" });
+    const src = findInv(state, { wh: loc.wh, cell: loc.code, sku, batch, status: "available", bizType: form.bizType, custCode: form.custCode });
     if (!src) throw new Error("没有可冻结的可用库存");
     if (qty > src.qty) throw new Error("冻结数量不能超过可冻结库存");
-    const locked = qtyAt(state, { wh: loc.wh, cell: loc.code, sku, batch, status: "locked" });
+    const locked = qtyAt(state, { wh: loc.wh, cell: loc.code, sku, batch, status: "locked", bizType: src.bizType, custCode: src.custCode });
     if (locked && qty > src.qty) throw new Error("已锁定的库存不能冻结");
     const id = nextId(state, "FZ");
     WMS.removeStock(state, src, qty, "冻结", id);
-    WMS.addStock(state, { wh: loc.wh, zone: loc.zone, cell: loc.code, sku, batch, status: "frozen", qty }, "冻结", id);
+    WMS.addStock(state, { wh: loc.wh, zone: loc.zone, cell: loc.code, sku, batch, status: "frozen", qty, bizType: src.bizType, custCode: src.custCode, custMark: src.custMark }, "冻结", id);
     state.freezes.unshift({
       id, kind: form.kind || (form.carton ? "按箱号" : "按库位"), sku, batch, wh: loc.wh, zone: loc.zone, cell: loc.code,
       carton: form.carton || "", qty, remain: qty, reason: form.reason, applicant: user(state).name,
+      bizType: src.bizType, custCode: src.custCode, custMark: src.custMark,
       frozenAt: now(), unfreezer: "", unfrozenAt: "", status: "已冻结", prevStatus: "available",
       logs: [{ time: now(), user: user(state).name, action: "冻结", qty, reason: form.reason }]
     });
@@ -323,10 +341,10 @@
     if (!n || n <= 0) throw new Error("解冻数量必须大于 0");
     if (n > doc.remain) throw new Error("解冻数量不能超过剩余冻结数量");
     if (!reason) throw new Error("请填写解冻原因");
-    const src = findInv(state, { wh: doc.wh, cell: doc.cell, sku: doc.sku, batch: doc.batch, status: "frozen" });
+    const src = findInv(state, { wh: doc.wh, cell: doc.cell, sku: doc.sku, batch: doc.batch, status: "frozen", bizType: doc.bizType, custCode: doc.custCode });
     if (!src || src.qty < n) throw new Error("冻结库存不足");
     WMS.removeStock(state, src, n, "解冻", id);
-    WMS.addStock(state, { wh: doc.wh, zone: doc.zone, cell: doc.cell, sku: doc.sku, batch: doc.batch, status: doc.prevStatus || "available", qty: n }, "解冻", id);
+    WMS.addStock(state, { wh: doc.wh, zone: doc.zone, cell: doc.cell, sku: doc.sku, batch: doc.batch, status: doc.prevStatus || "available", qty: n, bizType: doc.bizType, custCode: doc.custCode, custMark: doc.custMark }, "解冻", id);
     doc.remain -= n;
     doc.unfreezer = user(state).name;
     doc.unfrozenAt = now();
@@ -349,11 +367,12 @@
       else throw new Error("箱内数量校验失败");
     }
     lines.forEach((line) => {
-      const piece = qtyAt(state, { wh: carton.wh, cell: carton.cell, sku: line.sku, batch: line.batch, status: "available" })
-        + qtyAt(state, { wh: carton.wh, cell: carton.cell, sku: line.sku, batch: line.batch, status: "locked" })
-        + qtyAt(state, { wh: carton.wh, cell: carton.cell, sku: line.sku, batch: line.batch, status: "frozen" });
+      const dim = { bizType: line.bizType || carton.bizType, custCode: line.custCode || carton.custCode, custMark: line.custMark || carton.custMark };
+      const piece = qtyAt(state, { wh: carton.wh, cell: carton.cell, sku: line.sku, batch: line.batch, status: "available", ...dim })
+        + qtyAt(state, { wh: carton.wh, cell: carton.cell, sku: line.sku, batch: line.batch, status: "locked", ...dim })
+        + qtyAt(state, { wh: carton.wh, cell: carton.cell, sku: line.sku, batch: line.batch, status: "frozen", ...dim });
       if (piece < line.qty) {
-        WMS.addStock(state, { wh: carton.wh, zone: carton.zone, cell: carton.cell, sku: line.sku, batch: line.batch, status: "available", qty: line.qty }, "拆箱", carton.id);
+        WMS.addStock(state, { wh: carton.wh, zone: carton.zone, cell: carton.cell, sku: line.sku, batch: line.batch, status: "available", qty: line.qty, ...dim }, "拆箱", carton.id);
       } else {
         state.ledger.unshift({
           id: "LDG-" + String((state.ledgerSeq = (state.ledgerSeq || 2000) + 1)),
@@ -373,10 +392,11 @@
     const carton = state.cartons.find((c) => c.id === cartonId);
     if (!carton || carton.status !== "在库") throw new Error("箱库存不可预留");
     cartonLines(carton).forEach((line) => {
-      const src = findInv(state, { wh: carton.wh, cell: carton.cell, sku: line.sku, batch: line.batch, status: "available" });
+      const dim = { bizType: line.bizType || carton.bizType, custCode: line.custCode || carton.custCode, custMark: line.custMark || carton.custMark };
+      const src = findInv(state, { wh: carton.wh, cell: carton.cell, sku: line.sku, batch: line.batch, status: "available", ...dim });
       if (!src || src.qty < line.qty) throw new Error("箱内对应散件可用库存不足，不能预留");
       WMS.removeStock(state, src, line.qty, "冻结", "RSV-" + carton.id);
-      WMS.addStock(state, { wh: carton.wh, zone: carton.zone, cell: carton.cell, sku: line.sku, batch: line.batch, status: "locked", qty: line.qty }, "冻结", "RSV-" + carton.id);
+      WMS.addStock(state, { wh: carton.wh, zone: carton.zone, cell: carton.cell, sku: line.sku, batch: line.batch, status: "locked", qty: line.qty, ...dim }, "冻结", "RSV-" + carton.id);
     });
     carton.status = "已预留";
     carton.reservedAt = now();
@@ -407,6 +427,7 @@
       counter: form.counter || user(state).name, recountUser: "", status: "待盲盘", result: "",
       lines: rows.map((r) => ({
         sku: r.sku, batch: r.batch, zone: r.zone, cell: r.cell, status: r.status,
+        bizType: r.bizType, custCode: r.custCode, custMark: r.custMark,
         system: r.qty, counted: null, recount: null, diff: null, reason: "", result: ""
       }))
     });
@@ -419,7 +440,7 @@
     if (!doc || (doc.status !== "待盲盘" && doc.status !== "待复盘")) throw new Error("盘点单不能提交");
     const recounting = doc.status === "待复盘";
     doc.lines.forEach((line, idx) => {
-      const key = line.cell + "|" + line.sku + "|" + line.batch + "|" + line.status;
+      const key = line.cell + "|" + line.sku + "|" + line.batch + "|" + line.status + "|" + (line.bizType || "") + "|" + (line.custCode || "");
       const val = countedMap[key] != null ? countedMap[key] : countedMap[idx];
       const n = Number(val);
       if (!Number.isFinite(n) || n < 0) throw new Error("实盘数量无效：" + line.cell + " " + line.sku);
@@ -453,7 +474,8 @@
       const adjId = createAdjust(state, {
         kind: line.diff > 0 ? "盘盈" : "盘亏",
         wh: doc.wh, zone: line.zone, cell: line.cell, sku: line.sku, batch: line.batch,
-        qty: line.diff, reason: line.reason || ("盘点差异 " + doc.id), status: line.status, countId: doc.id
+        qty: line.diff, reason: line.reason || ("盘点差异 " + doc.id), status: line.status, countId: doc.id,
+        bizType: line.bizType, custCode: line.custCode, custMark: line.custMark
       });
       created.push(adjId);
     });
@@ -469,13 +491,15 @@
     if (!qty) throw new Error("调整数量不能为 0");
     const loc = assertLoc(state, form.cell, form.wh);
     const status = statusKey(form.status || "available");
-    const before = qtyAt(state, { wh: loc.wh, cell: loc.code, sku: form.sku, batch: form.batch, status });
+    const dim = window.WMS_BIZ ? WMS_BIZ.assertForm(state, form, { inbound: true }) : { bizType: form.bizType || "标准品", custCode: form.custCode || "CS", custMark: form.custMark || "" };
+    const before = qtyAt(state, { wh: loc.wh, cell: loc.code, sku: form.sku, batch: form.batch, status, bizType: dim.bizType, custCode: dim.custCode });
     if (before + qty < 0) throw new Error("调整后库存不能为负数");
     if (!form.reason) throw new Error("请填写调整原因");
     const id = nextId(state, "ADJ");
     state.adjustments.unshift({
       id, kind: form.kind || "其他调整", wh: loc.wh, zone: loc.zone, cell: loc.code,
       sku: form.sku, batch: form.batch, invStatus: status, before, qty, after: before + qty,
+      bizType: dim.bizType, custCode: dim.custCode, custMark: dim.custMark,
       reason: form.reason, applicant: user(state).name, reviewer: "", reviewedAt: "",
       status: "待审批", countId: form.countId || "", time: now()
     });
@@ -496,9 +520,9 @@
     }
     const st = STATUS_NAME[doc.invStatus] ? doc.invStatus : "available";
     if (doc.qty > 0) {
-      WMS.addStock(state, { wh: doc.wh, zone: doc.zone, cell: doc.cell, sku: doc.sku, batch: doc.batch, status: st, qty: doc.qty }, doc.kind === "盘盈" ? "盘盈" : "库存调整", id);
+      WMS.addStock(state, { wh: doc.wh, zone: doc.zone, cell: doc.cell, sku: doc.sku, batch: doc.batch, status: st, qty: doc.qty, bizType: doc.bizType, custCode: doc.custCode, custMark: doc.custMark }, doc.kind === "盘盈" ? "盘盈" : "库存调整", id);
     } else {
-      WMS.removeStock(state, { wh: doc.wh, cell: doc.cell, sku: doc.sku, batch: doc.batch, status: st }, Math.abs(doc.qty), doc.kind === "盘亏" ? "盘亏" : "库存调整", id);
+      WMS.removeStock(state, { wh: doc.wh, cell: doc.cell, sku: doc.sku, batch: doc.batch, status: st, bizType: doc.bizType, custCode: doc.custCode }, Math.abs(doc.qty), doc.kind === "盘亏" ? "盘亏" : "库存调整", id);
     }
     doc.status = "已生效";
     doc.reviewer = user(state).name;
@@ -559,8 +583,8 @@
       { sku: "CS-21700-4500", name: "21700 4500mAh", chemistry: "锂离子", voltage: 3.6, mah: 4500, wh: 16.2, l: 21, w: 21, h: 70, netG: 69, un: "UN3480", dpp: true, oem: false, scheme: "SCH-21700" },
       { sku: "CS-9V-6LR61", name: "9V 碱性电池", chemistry: "碱性", voltage: 9, mah: 0, wh: 0, l: 26, w: 17, h: 48, netG: 45, un: "", dpp: false, oem: false, scheme: "" },
       { sku: "CS-CR2032", name: "CR2032 纽扣电池", chemistry: "锂锰", voltage: 3, mah: 220, wh: 0.66, l: 20, w: 20, h: 3.2, netG: 3, un: "UN3090", dpp: false, oem: false, scheme: "" },
-      { sku: "CS-18650-OEM", name: "18650 OEM 客户标", chemistry: "锂离子", voltage: 3.6, mah: 3000, wh: 10.8, l: 18, w: 18, h: 65, netG: 46, un: "UN3480", dpp: true, oem: true, customer: "EUFY", scheme: "SCH-18650" },
-      { sku: "CS-21700-OEM", name: "21700 OEM 客户标", chemistry: "锂离子", voltage: 3.6, mah: 5000, wh: 18, l: 21, w: 21, h: 70, netG: 70, un: "UN3480", dpp: true, oem: true, customer: "Anker", scheme: "SCH-21700" },
+      { sku: "CS-18650-OEM", name: "18650 3000mAh", chemistry: "锂离子", voltage: 3.6, mah: 3000, wh: 10.8, l: 18, w: 18, h: 65, netG: 46, un: "UN3480", dpp: true, oem: true, customer: "", scheme: "SCH-18650" },
+      { sku: "CS-21700-OEM", name: "21700 5000mAh", chemistry: "锂离子", voltage: 3.6, mah: 5000, wh: 18, l: 21, w: 21, h: 70, netG: 70, un: "UN3480", dpp: true, oem: true, customer: "", scheme: "SCH-21700" },
       { sku: "CS-PACK-2S1P", name: "2S1P 电池组", chemistry: "锂离子", voltage: 7.4, mah: 3000, wh: 22.2, l: 70, w: 38, h: 20, netG: 110, un: "UN3480", dpp: true, oem: false, scheme: "" },
       { sku: "CS-AA-4PK", name: "AA 四粒装", chemistry: "碱性", voltage: 1.5, mah: 0, wh: 0, l: 60, w: 50, h: 15, netG: 92, un: "", dpp: false, oem: false, scheme: "SCH-AA" }
     ];
@@ -583,7 +607,8 @@
 
     const t0 = "2026-12-01T09:00:00Z";
     function inv(wh, zone, cell, sku, batch, status, qty) {
-      return { wh, zone, cell, sku, batch, status, qty, updatedAt: t0 };
+      const oem = !!(state.products.find((p) => p.sku === sku) || {}).oem;
+      return { wh, zone, cell, sku, batch, status, qty, updatedAt: t0, bizType: oem ? "OEM" : "标准品", custCode: oem ? "待指定" : "CS", custMark: "" };
     }
     state.inventory = [
       inv("WH755", "WH755-STO", "WH755-01-A1", "CS-18650-3000", "HL-20261201-001", "available", 480),
@@ -652,26 +677,26 @@
     const prevUser = state.currentUserId;
     state.currentUserId = "u-mgr";
 
-    const mv1 = createMove(state, { kind: "散件移库", from: "WH755-01-B1", to: "WH755-02-A1", sku: "CS-AA-LR6", batch: "AA-20261205-001", qty: 20, remark: "拣货补货" });
+    const mv1 = createMove(state, { kind: "散件移库", from: "WH755-01-B1", to: "WH755-02-A1", sku: "CS-AA-LR6", batch: "AA-20261205-001", qty: 20, remark: "拣货补货", bizType: "标准品", custCode: "CS" });
     confirmMove(state, mv1);
     createMove(state, { kind: "整箱移库", from: "WH755-01-A1", to: "WH755-01-A2", carton: "CTN-WH755-0002", remark: "整箱移位待确认" });
-    createMove(state, { kind: "散件移库", from: "WH756-01-A1", to: "WH756-01-B1", sku: "CS-18650-3000", batch: "HL-20261208-011", qty: 12, remark: "库位整理" });
+    createMove(state, { kind: "散件移库", from: "WH756-01-A1", to: "WH756-01-B1", sku: "CS-18650-3000", batch: "HL-20261208-011", qty: 12, remark: "库位整理", bizType: "标准品", custCode: "CS" });
 
-    createFreeze(state, { sku: "CS-EFT822SL", batch: "YM-20261210-002", wh: "WH755", cell: "WH755-01-A2", qty: 16, reason: "质量异常" });
-    createFreeze(state, { sku: "CS-21700-5000", batch: "DF-20261118-004", wh: "WH755", cell: "WH755-160-F2", qty: 20, reason: "DPP信息异常" });
-    const fz3 = createFreeze(state, { sku: "CS-18650-3000", batch: "HL-20261208-011", wh: "WH756", cell: "WH756-01-A1", qty: 10, reason: "客户投诉" });
+    createFreeze(state, { sku: "CS-EFT822SL", batch: "YM-20261210-002", wh: "WH755", cell: "WH755-01-A2", qty: 16, reason: "质量异常", bizType: "标准品", custCode: "CS" });
+    createFreeze(state, { sku: "CS-21700-5000", batch: "DF-20261118-004", wh: "WH755", cell: "WH755-160-F2", qty: 20, reason: "DPP信息异常", bizType: "标准品", custCode: "CS" });
+    const fz3 = createFreeze(state, { sku: "CS-18650-3000", batch: "HL-20261208-011", wh: "WH756", cell: "WH756-01-A1", qty: 10, reason: "客户投诉", bizType: "标准品", custCode: "CS" });
     unfreeze(state, fz3, 10, "投诉关闭，恢复可用");
 
-    const adjOk = createAdjust(state, { kind: "错录修正", wh: "WH756", cell: "WH756-01-A1", sku: "CS-18650-3000", batch: "HL-20261208-011", qty: 8, reason: "期初少录 8 件" });
+    const adjOk = createAdjust(state, { kind: "错录修正", wh: "WH756", cell: "WH756-01-A1", sku: "CS-18650-3000", batch: "HL-20261208-011", qty: 8, reason: "期初少录 8 件", bizType: "标准品", custCode: "CS" });
     approveAdjust(state, adjOk, true);
-    createAdjust(state, { kind: "报废", wh: "WH755", cell: "WH755-NG-01", sku: "CS-T18V-5AH", batch: "NG-20261208-001", qty: -1, reason: "外壳破损报废", status: "defective" });
-    const adjNo = createAdjust(state, { kind: "其他调整", wh: "WH001", cell: "WH001-01-A1", sku: "CS-21700-5000", batch: "DF-20260912-003", qty: -2, reason: "抽检消耗" });
+    createAdjust(state, { kind: "报废", wh: "WH755", cell: "WH755-NG-01", sku: "CS-T18V-5AH", batch: "NG-20261208-001", qty: -1, reason: "外壳破损报废", status: "defective", bizType: "OEM", custCode: "待指定" });
+    const adjNo = createAdjust(state, { kind: "其他调整", wh: "WH001", cell: "WH001-01-A1", sku: "CS-21700-5000", batch: "DF-20260912-003", qty: -2, reason: "抽检消耗", bizType: "标准品", custCode: "CS" });
     approveAdjust(state, adjNo, false);
 
     const cnt1 = createCount(state, { kind: "按SKU盘点", wh: "WH755", sku: "CS-21700-4000", counter: "刘拣货" });
     const c1 = state.counts.find((c) => c.id === cnt1);
     const map1 = {};
-    c1.lines.forEach((l) => { map1[l.cell + "|" + l.sku + "|" + l.batch + "|" + l.status] = l.system - 2; });
+    c1.lines.forEach((l) => { map1[l.cell + "|" + l.sku + "|" + l.batch + "|" + l.status + "|" + (l.bizType || "") + "|" + (l.custCode || "")] = l.system - 2; });
     submitCount(state, cnt1, map1);
     submitCount(state, cnt1, map1);
     approveCount(state, cnt1, true);
@@ -725,7 +750,8 @@
     return {
       id, wh, zone, cell, sku, qty, batch, scheme, schemeVer: ver, grossG, size, dpp,
       packedAt: "2026-12-18T03:00:00Z", status: "在库",
-      lines: [{ sku, batch, qty }]
+      bizType: "标准品", custCode: "CS", custMark: "",
+      lines: [{ sku, batch, qty, bizType: "标准品", custCode: "CS", custMark: "" }]
     };
   }
   function matRow(code, wh, zone, cell, batch, qty, locked, safety) {

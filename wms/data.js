@@ -165,7 +165,7 @@ window.WMS_SEED = function seed() {
     currentWh: "WH755",
     warehouses, zones, locations, products, dg, materials, schemes, inventory,
     whTypes: ["成品仓", "海外仓", "其他仓库"],
-    zoneTypes: ["收货区", "待检区", "存储区", "拣货区", "贴标区", "包装区", "发货暂存区", "不良品区", "退货区", "危险品隔离区"],
+    zoneTypes: ["收货区", "待检区", "存储区", "OEM存储区", "拣货区", "贴标区", "包装区", "发货暂存区", "不良品区", "退货区", "危险品隔离区"],
     locTypes: ["整箱位", "散件位", "托盘位", "地堆位"],
     matCategories: ["内衬/胶盘", "产品包装盒", "小包装盒", "大外箱"],
     oemRules: [

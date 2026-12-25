@@ -59,9 +59,9 @@
     return found ? found[0] : "作业看板";
   }
   const GROUP_I18N = {
-    en: { 作业看板: "Dashboard", 入库管理: "Inbound", 库存管理: "Inventory", 出库管理: "Outbound", 调拨管理: "Transfer", 品质处理: "Quality", 报表中心: "Reports", 基础资料: "Master data" },
-    de: { 作业看板: "Übersicht", 入库管理: "Wareneingang", 库存管理: "Bestand", 出库管理: "Warenausgang", 调拨管理: "Umlagerung", 品质处理: "Qualität", 报表中心: "Berichte", 基础资料: "Stammdaten" },
-    pl: { 作业看板: "Pulpit", 入库管理: "Przyjęcie", 库存管理: "Zapas", 出库管理: "Wydanie", 调拨管理: "Transfer", 品质处理: "Jakość", 报表中心: "Raporty", 基础资料: "Dane podstawowe" }
+    en: { 作业看板: "Dashboard", 入库管理: "Inbound", 库存管理: "Inventory", 出库管理: "Outbound", 调拨管理: "Transfer", 品质处理: "Quality", 售后管理: "After-sales", 报表中心: "Reports", 基础资料: "Master data", 其他: "Other" },
+    de: { 作业看板: "Übersicht", 入库管理: "Wareneingang", 库存管理: "Bestand", 出库管理: "Warenausgang", 调拨管理: "Umlagerung", 品质处理: "Qualität", 售后管理: "Kundendienst", 报表中心: "Berichte", 基础资料: "Stammdaten", 其他: "Sonstiges" },
+    pl: { 作业看板: "Pulpit", 入库管理: "Przyjęcie", 库存管理: "Zapas", 出库管理: "Wydanie", 调拨管理: "Transfer", 品质处理: "Jakość", 售后管理: "Posprzedaż", 报表中心: "Raporty", 基础资料: "Dane podstawowe", 其他: "Inne" }
   };
   function groupLabel(name) {
     const pack = GROUP_I18N[state.lang];
@@ -656,7 +656,7 @@
       if (next === "ops" || next === "pmc") location.hash = WMS_MODULES.defaultHash(next);
       else location.hash = "#/home";
     };
-    $("#reset").onclick = () => { state = WMS.reset(); whEdit = null; if (window.WMS_MASTER_RESET) window.WMS_MASTER_RESET(); if (window.WMS_STOCK_RESET) window.WMS_STOCK_RESET(); if (window.WMS_FLOW_RESET) window.WMS_FLOW_RESET(); flash = { text: "已恢复示例数据" }; render(); };
+    $("#reset").onclick = () => { state = WMS.reset(); whEdit = null; if (window.WMS_MASTER_RESET) window.WMS_MASTER_RESET(); if (window.WMS_STOCK_RESET) window.WMS_STOCK_RESET(); if (window.WMS_FLOW_RESET) window.WMS_FLOW_RESET(); if (window.WMS_RMA_RESET) window.WMS_RMA_RESET(); if (window.WMS_OTHER_RESET) window.WMS_OTHER_RESET(); flash = { text: "已恢复示例数据" }; render(); };
     const menuBtn = $("#menuBtn");
     if (menuBtn) menuBtn.onclick = () => { navOpen = !navOpen; render(); };
     document.querySelectorAll("[data-group]").forEach((btn) => {
@@ -929,6 +929,20 @@
       save: (text) => saveAndRender(text || "已保存"),
       fail: (message) => { flash = { text: message, err: true }; render(); }
     });
+    if (window.WMS_RMA_BIND) window.WMS_RMA_BIND({
+      state: () => state,
+      run,
+      render,
+      save: (text) => saveAndRender(text || "已保存"),
+      fail: (message) => { flash = { text: message, err: true }; render(); }
+    });
+    if (window.WMS_OTHER_BIND) window.WMS_OTHER_BIND({
+      state: () => state,
+      run,
+      render,
+      save: (text) => saveAndRender(text || "已保存"),
+      fail: (message) => { flash = { text: message, err: true }; render(); }
+    });
     document.querySelectorAll(".filters input, .toolbar input, #locCodeQ").forEach((input) => {
       input.onkeydown = (ev) => {
         if (ev.key !== "Enter") return;
@@ -973,7 +987,14 @@
     } else {
       document.title = "仓库管理 WMS";
     }
-    document.getElementById("app").innerHTML = page();
+    let html = "";
+    try {
+      html = page();
+    } catch (err) {
+      flash = { text: "页面打开失败：" + ((err && err.message) || "未知错误"), err: true };
+      html = layout("页面打开失败", "", `<div class="panel">${emptyHtml("当前页面未能打开", "请刷新后重试，或返回其他菜单。")}</div>`);
+    }
+    document.getElementById("app").innerHTML = html;
     bind();
     alignNumbers();
     scheduleFlashClear();
@@ -1007,7 +1028,7 @@
       render();
       return;
     }
-    flash = null; navOpen = false; searchText = ""; whEdit = null; whErrors = {}; whDraft = null; confirmKey = ""; if (window.WMS_MODULES) window.WMS_MODULES.resetView(); if (window.WMS_MASTER_RESET) window.WMS_MASTER_RESET(); if (window.WMS_STOCK_RESET) window.WMS_STOCK_RESET(); if (window.WMS_FLOW_RESET) window.WMS_FLOW_RESET(); render();
+    flash = null; navOpen = false; searchText = ""; whEdit = null; whErrors = {}; whDraft = null; confirmKey = ""; if (window.WMS_MODULES) window.WMS_MODULES.resetView(); if (window.WMS_MASTER_RESET) window.WMS_MASTER_RESET(); if (window.WMS_STOCK_RESET) window.WMS_STOCK_RESET(); if (window.WMS_FLOW_RESET) window.WMS_FLOW_RESET(); if (window.WMS_RMA_RESET) window.WMS_RMA_RESET(); if (window.WMS_OTHER_RESET) window.WMS_OTHER_RESET(); render();
   });
   if (!location.hash) location.hash = "#/home";
   render();

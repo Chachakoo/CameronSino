@@ -78,14 +78,22 @@
     WMS.audit(state, "包材领用", code, "", String(qty));
   }
 
+  function dimOf(row) {
+    return window.WMS_BIZ ? WMS_BIZ.dims(row) : { bizType: (row && row.bizType) || "标准品", custCode: (row && row.custCode) || "CS", custMark: (row && row.custMark) || "" };
+  }
+  function withDim(base, src) {
+    return Object.assign({}, base, dimOf(src || base));
+  }
+
   function moveStock(state, sku, from, to, qty) {
     need(state, ["上架员", "仓管"]);
     const src = state.inventory.find((r) => r.wh === state.currentWh && r.cell === from && r.sku === sku && r.status === "available");
     if (!src || src.qty < qty) throw new Error("源库位可用库存不足");
     const target = state.locations.find((l) => l.code === to && l.wh === state.currentWh);
     if (!target) throw new Error("目标库位不存在");
+    if (window.WMS_BIZ) WMS_BIZ.assertOemLoc(state, target.code, dimOf(src).bizType);
     WMS.removeStock(state, src, Number(qty), "移库", "MV-" + sku);
-    WMS.addStock(state, { wh: state.currentWh, zone: target.zone, cell: target.code, sku, batch: src.batch, status: "available", qty: Number(qty) }, "移库", "MV-" + sku);
+    WMS.addStock(state, withDim({ wh: state.currentWh, zone: target.zone, cell: target.code, sku, batch: src.batch, status: "available", qty: Number(qty) }, src), "移库", "MV-" + sku);
     state.moves.unshift({ sku, from, to, qty: Number(qty), user: user(state).name });
     WMS.audit(state, "移库", sku, from, to);
   }
@@ -124,9 +132,9 @@
     doc.lines.forEach((line) => {
       const diff = line.counted - line.system;
       if (!diff) return;
-      const row = state.inventory.find((r) => r.wh === doc.wh && r.cell === line.cell && r.sku === line.sku && r.batch === line.batch && r.status === "available");
-      if (diff > 0) WMS.addStock(state, { wh: doc.wh, zone: row ? row.zone : doc.wh + "-STO", cell: line.cell, sku: line.sku, batch: line.batch, status: "available", qty: diff }, "盘盈", id);
-      else WMS.removeStock(state, { wh: doc.wh, cell: line.cell, sku: line.sku, batch: line.batch, status: "available" }, Math.abs(diff), "盘亏", id);
+      const row = state.inventory.find((r) => r.wh === doc.wh && r.cell === line.cell && r.sku === line.sku && r.batch === line.batch && r.status === "available" && (!window.WMS_BIZ || WMS_BIZ.match(r, line)));
+      if (diff > 0) WMS.addStock(state, withDim({ wh: doc.wh, zone: row ? row.zone : doc.wh + "-STO", cell: line.cell, sku: line.sku, batch: line.batch, status: "available", qty: diff }, line), "盘盈", id);
+      else WMS.removeStock(state, withDim({ wh: doc.wh, cell: line.cell, sku: line.sku, batch: line.batch, status: "available" }, line), Math.abs(diff), "盘亏", id);
     });
     doc.status = "已完成";
     WMS.audit(state, "审批盘点差异", id, "待复盘审批", "已完成");
@@ -136,7 +144,7 @@
     const carton = state.cartons.find((c) => c.id === cartonId);
     if (!carton || carton.status !== "在库") throw new Error("箱库存不可拆");
     carton.status = "已拆箱";
-    WMS.addStock(state, { wh: carton.wh, zone: carton.wh + "-PCK", cell: carton.wh + "-01-A2", sku: carton.sku, batch: "UNPACK-" + carton.id, status: "available", qty: carton.qty }, "拆箱", carton.id);
+    WMS.addStock(state, withDim({ wh: carton.wh, zone: carton.wh + "-PCK", cell: carton.wh + "-01-A2", sku: carton.sku, batch: "UNPACK-" + carton.id, status: "available", qty: carton.qty }, carton), "拆箱", carton.id);
     WMS.audit(state, "拆箱", carton.id, "在库", "已拆箱");
   }
 
@@ -152,7 +160,9 @@
     need(state, ["贴标员", "拣货员"]);
     const doc = state.labelOrders.find((x) => x.id === id);
     if (!doc || doc.status !== "待备料") throw new Error("工单不能备料");
-    const row = state.inventory.find((r) => r.wh === "WH755" && r.sku === doc.sourceSku && r.status === "available" && r.qty >= doc.qty);
+    const want = dimOf(doc.bizType ? doc : { bizType: "标准品", custCode: "CS" });
+    const pickDim = want.bizType === "OEM" ? { bizType: "OEM", custCode: "待指定" } : want;
+    const row = state.inventory.find((r) => r.wh === "WH755" && r.sku === doc.sourceSku && r.status === "available" && r.qty >= doc.qty && (!window.WMS_BIZ || WMS_BIZ.match(r, pickDim)));
     if (!row) throw new Error("深圳1仓可用电池不足");
     WMS.removeStock(state, row, doc.qty, "贴标领料", id);
     issueMaterial(state, "PB-C18", doc.qty);
@@ -200,8 +210,11 @@
     if (!doc || doc.status !== "待QC装箱") throw new Error("请先完成贴码绑定");
     if (doc.bound.length < doc.qty) throw new Error("仍有电池未绑定 DPP 码");
     const cartonId = "CTN-LBL-" + id.slice(-2);
-    state.cartons.unshift({ id: cartonId, wh: "WH755", cell: "WH755-160-F2", sku: doc.targetSku, qty: doc.qty, scheme: "SCH-18650", status: "在库", codes: doc.bound.slice() });
-    WMS.addStock(state, { wh: "WH755", zone: "WH755-STO", cell: "WH755-160-F2", sku: doc.targetSku, batch: "FG-" + id, status: "available", qty: doc.qty }, "贴标成品入库", id);
+    const finishDim = dimOf(doc);
+    const finishCell = finishDim.bizType === "OEM" && window.WMS_BIZ ? (WMS_BIZ.oemCell(state, "WH755") || "WH755-OEM-01") : "WH755-160-F2";
+    const finishLoc = state.locations.find((l) => l.code === finishCell) || { zone: "WH755-STO", code: finishCell };
+    state.cartons.unshift({ id: cartonId, wh: "WH755", cell: finishLoc.code, sku: doc.targetSku, qty: doc.qty, scheme: "SCH-18650", status: "在库", codes: doc.bound.slice(), bizType: finishDim.bizType, custCode: finishDim.custCode, custMark: finishDim.custMark });
+    WMS.addStock(state, withDim({ wh: "WH755", zone: finishLoc.zone, cell: finishLoc.code, sku: doc.targetSku, batch: "FG-" + id, status: "available", qty: doc.qty }, finishDim), "贴标成品入库", id);
     doc.status = "已完成";
     doc.carton = cartonId;
     logIface(state, "PMC", "回写", id, "完工 " + doc.qty);
@@ -227,9 +240,11 @@
     }
   }
 
-  function deductAvailable(state, wh, sku, qty, docType, docNo) {
+  function deductAvailable(state, wh, sku, qty, docType, docNo, dim) {
     let left = qty;
-    state.inventory.filter((r) => r.wh === wh && r.sku === sku && r.status === "available").forEach((row) => {
+    const want = dimOf(dim || { bizType: "标准品", custCode: "CS" });
+    if (want.bizType === "OEM" && (!want.custCode || want.custCode === "待指定")) throw new Error("OEM 出库必须先指定客户");
+    state.inventory.filter((r) => r.wh === wh && r.sku === sku && r.status === "available" && (!window.WMS_BIZ || WMS_BIZ.match(r, want))).forEach((row) => {
       if (left <= 0) return;
       const take = Math.min(left, row.qty);
       WMS.removeStock(state, row, take, docType, docNo);
@@ -252,7 +267,7 @@
     } else if (doc.status === "待交接") {
       doc.scanned = scanned || "";
       shipGuard(state, doc);
-      deductAvailable(state, doc.wh, doc.sku, doc.qty, "B2B出库", doc.id);
+      deductAvailable(state, doc.wh, doc.sku, doc.qty, "B2B出库", doc.id, doc);
       doc.status = "已出库";
       logIface(state, "TMS", "回写", doc.id, "示例运单 TMS-" + doc.id);
       logIface(state, "ERP", "回写", doc.id, "出库完成");
@@ -288,7 +303,7 @@
       doc.status = "待交接";
       logIface(state, "TMS", "获取面单", doc.id, "示例面单，含 DG 信息");
     } else if (doc.status === "待交接") {
-      deductAvailable(state, doc.wh, doc.sku, doc.qty, "B2D出库", doc.id);
+      deductAvailable(state, doc.wh, doc.sku, doc.qty, "B2D出库", doc.id, doc);
       doc.status = "已出库";
       logIface(state, "ERP", "回写", doc.id, "跟踪号已回传");
     } else throw new Error("当前状态不能继续");
@@ -326,22 +341,23 @@
       doc.plan = { ...plan, weight, side };
       doc.status = "待发运";
     } else if (doc.status === "待发运") {
-      deductAvailable(state, doc.wh, doc.sku, doc.qty, "FBA出库", doc.id);
+      deductAvailable(state, doc.wh, doc.sku, doc.qty, "FBA出库", doc.id, doc);
       doc.status = "已出库";
       logIface(state, "TMS", "回写", doc.shipment, "FBA 发运");
     }
     WMS.audit(state, "FBA作业", id, "", doc.status);
   }
 
-  function createTransfer(state, to, sku, qty) {
+  function createTransfer(state, to, sku, qty, form) {
     if (window.WMS_MASTER) {
       window.WMS_MASTER.assertWhActive(state, state.currentWh);
       window.WMS_MASTER.assertWhActive(state, to);
     }
     if (state.currentWh !== "WH755") throw new Error("只有深圳1仓已贴标成品可调往海外仓");
     product(state, sku);
+    const dim = form ? (window.WMS_BIZ ? WMS_BIZ.assertForm(state, form, { inbound: false }) : dimOf(form)) : { bizType: "标准品", custCode: "CS", custMark: "" };
     const id = "TR-" + String(state.transfers.length + 1).padStart(2, "0") + Date.now().toString().slice(-4);
-    state.transfers.unshift({ id, from: "WH755", to, sku, qty: Number(qty), status: "待出库", node: "待出库", cartons: [] });
+    state.transfers.unshift(withDim({ id, from: "WH755", to, sku, qty: Number(qty), status: "待出库", node: "待出库", cartons: [] }, dim));
     WMS.audit(state, "创建调拨计划", id, "", to);
     return id;
   }
@@ -359,8 +375,10 @@
     if (!doc) throw new Error("调拨单不存在");
     if (doc.status === "待出库") {
       if (doc.from !== "WH755") throw new Error("只有深圳贴标成品可调往海外仓");
-      deductAvailable(state, doc.from, doc.sku, doc.qty, "调拨出库", doc.id);
-      WMS.addStock(state, { wh: doc.to, zone: doc.to + "-STO", cell: doc.to + "-01-A1", sku: doc.sku, batch: "TR-" + doc.id, status: "in_transit", qty: doc.qty }, "调拨在途", doc.id);
+      deductAvailable(state, doc.from, doc.sku, doc.qty, "调拨出库", doc.id, doc);
+      const inCell = dimOf(doc).bizType === "OEM" && window.WMS_BIZ ? (WMS_BIZ.oemCell(state, doc.to) || doc.to + "-OEM-01") : doc.to + "-01-A1";
+      const inLoc = state.locations.find((l) => l.code === inCell) || { zone: doc.to + "-STO", code: inCell };
+      WMS.addStock(state, withDim({ wh: doc.to, zone: inLoc.zone, cell: inLoc.code, sku: doc.sku, batch: "TR-" + doc.id, status: "in_transit", qty: doc.qty }, doc), "调拨在途", doc.id);
       doc.cartons = ["CTN-" + doc.id];
       doc.status = "在途";
       doc.node = "已订舱";
@@ -371,13 +389,13 @@
       if (doc.node === "到仓") doc.status = "待签收";
     } else if (doc.status === "待签收") {
       if (carton && !doc.cartons.includes(carton)) throw new Error("箱号不属于这张调拨单");
-      const row = state.inventory.find((r) => r.wh === doc.to && r.batch === "TR-" + doc.id && r.status === "in_transit");
+      const row = state.inventory.find((r) => r.wh === doc.to && r.batch === "TR-" + doc.id && r.status === "in_transit" && (!window.WMS_BIZ || WMS_BIZ.match(r, doc)));
       if (!row) throw new Error("没有在途库存");
       const qty = received == null || received === "" ? doc.qty : Number(received);
       if (!qty || qty <= 0) throw new Error("签收数量必须大于 0");
       if (qty > doc.qty) throw new Error("签收数量不能大于调出数量");
       WMS.removeStock(state, row, row.qty, "调拨签收", doc.id);
-      WMS.addStock(state, { wh: doc.to, zone: doc.to + "-STO", cell: doc.to + "-01-A1", sku: doc.sku, batch: "TR-" + doc.id, status: "available", qty }, "调拨上架", doc.id);
+      WMS.addStock(state, withDim({ wh: doc.to, zone: row.zone, cell: row.cell, sku: doc.sku, batch: "TR-" + doc.id, status: "available", qty }, doc), "调拨上架", doc.id);
       doc.status = "已完成";
       doc.received = qty;
       recordTransferDiff(state, id, qty);
@@ -457,7 +475,7 @@
         }
       }
     } else if (step === "待交接") {
-      deductAvailable(state, doc.wh, doc.sku, doc.qty, type + "出库", doc.id);
+      deductAvailable(state, doc.wh, doc.sku, doc.qty, type + "出库", doc.id, doc);
       doc.status = "已出库";
       logIface(state, "TMS", "回写", doc.id, "出库交接完成");
       logIface(state, "ERP", "回写", doc.id, "出库完成");
@@ -470,9 +488,10 @@
     if (!doc || doc.status !== "待入库") throw new Error("成品入库单不能确认");
     const loc = (state.locations || []).find((l) => l.code === doc.cell && l.wh === (doc.wh || "WH755"));
     if (!loc) throw new Error("上架库位不存在");
-    WMS.addStock(state, { wh: loc.wh, zone: loc.zone, cell: loc.code, sku: doc.sku, batch: "FG-" + doc.id, status: "available", qty: doc.qty }, "贴标成品入库", doc.id);
+    if (window.WMS_BIZ) WMS_BIZ.assertOemLoc(state, loc.code, dimOf(doc).bizType);
+    WMS.addStock(state, withDim({ wh: loc.wh, zone: loc.zone, cell: loc.code, sku: doc.sku, batch: "FG-" + doc.id, status: "available", qty: doc.qty }, doc), "贴标成品入库", doc.id);
     if (doc.carton) {
-      state.cartons.unshift({ id: doc.carton, wh: loc.wh, zone: loc.zone, cell: loc.code, sku: doc.sku, qty: doc.qty, batch: "FG-" + doc.id, scheme: (state.products.find((p) => p.sku === doc.sku) || {}).scheme || "", schemeVer: 1, status: "在库", lines: [{ sku: doc.sku, batch: "FG-" + doc.id, qty: doc.qty }] });
+      state.cartons.unshift(withDim({ id: doc.carton, wh: loc.wh, zone: loc.zone, cell: loc.code, sku: doc.sku, qty: doc.qty, batch: "FG-" + doc.id, scheme: (state.products.find((p) => p.sku === doc.sku) || {}).scheme || "", schemeVer: 1, status: "在库", lines: [withDim({ sku: doc.sku, batch: "FG-" + doc.id, qty: doc.qty }, doc)] }, doc));
     }
     doc.status = "已完成";
     doc.user = user(state).name;
@@ -488,9 +507,11 @@
     if (!qty || qty <= 0) throw new Error("数量必须大于 0");
     if (!cell) throw new Error("请选择库位");
     product(state, sku);
+    const dim = window.WMS_BIZ ? WMS_BIZ.assertForm(state, form, { inbound: true }) : dimOf(form);
+    if (window.WMS_BIZ) WMS_BIZ.assertOemLoc(state, cell, dim.bizType);
     const id = "FG-" + Date.now().toString().slice(-8);
     state.fgIns = state.fgIns || [];
-    state.fgIns.unshift({ id, sku, qty, carton: String(form.carton || "").trim(), cell, status: "待入库", source: String(form.source || "成品入库"), user: "", time: "", wh: form.wh || state.currentWh });
+    state.fgIns.unshift(withDim({ id, sku, qty, carton: String(form.carton || "").trim(), cell, status: "待入库", source: String(form.source || "成品入库"), user: "", time: "", wh: form.wh || state.currentWh }, dim));
     WMS.audit(state, "新增成品入库", id, "", sku);
     return id;
   }
@@ -505,7 +526,7 @@
       if (row.available != null) row.available = Math.max(0, row.available - doc.qty);
       state.materialIssues.unshift({ id: "MI-" + doc.id, code: doc.code, qty: doc.qty, user: user(state).name, time: WMS.now(), ref: doc.id, wh: doc.wh, cell: row.cell });
     } else {
-      deductAvailable(state, doc.wh, doc.sku, doc.qty, "生产领料出库", doc.id);
+      deductAvailable(state, doc.wh, doc.sku, doc.qty, "生产领料出库", doc.id, doc);
     }
     doc.status = "已出库";
     doc.user = user(state).name;
@@ -521,7 +542,8 @@
     if (kind !== "包材领料" && !form.sku) throw new Error("请选择型号");
     const id = "PL-" + Date.now().toString().slice(-8);
     state.prodOuts = state.prodOuts || [];
-    state.prodOuts.unshift({ id, kind, sku: form.sku || "", code: form.code || "", qty, wh: form.wh || state.currentWh, dest: form.dest || "生产领料", status: "待出库", user: "", time: "" });
+    const dim = kind === "包材领料" ? { bizType: "标准品", custCode: "CS", custMark: "" } : (window.WMS_BIZ ? WMS_BIZ.assertForm(state, form, { inbound: false }) : dimOf(form));
+    state.prodOuts.unshift(withDim({ id, kind, sku: form.sku || "", code: form.code || "", qty, wh: form.wh || state.currentWh, dest: form.dest || "生产领料", status: "待出库", user: "", time: "" }, dim));
     WMS.audit(state, "新增生产领料", id, "", kind);
     return id;
   }
@@ -535,9 +557,10 @@
     if (!reason) throw new Error("请填写出库原因");
     const id = "OO-" + Date.now().toString().slice(-8);
     const wh = form.wh || state.currentWh;
-    deductAvailable(state, wh, sku, qty, "其他出库", id);
+    const dim = window.WMS_BIZ ? WMS_BIZ.assertForm(state, form, { inbound: false }) : dimOf(form);
+    deductAvailable(state, wh, sku, qty, "其他出库", id, dim);
     state.otherOuts = state.otherOuts || [];
-    state.otherOuts.unshift({ id, sku, qty, reason, status: "已出库", user: user(state).name, time: WMS.now(), wh });
+    state.otherOuts.unshift(withDim({ id, sku, qty, reason, status: "已出库", user: user(state).name, time: WMS.now(), wh }, dim));
     WMS.audit(state, "其他出库", id, "", reason);
     return id;
   }
@@ -549,15 +572,16 @@
     if (doc.dpp && !code) throw new Error("DPP 码无法识别原出库");
     doc.result = result;
     doc.status = "已完成";
-    if (result === "良品") WMS.addStock(state, { wh: state.currentWh, zone: state.currentWh + "-RTN", cell: state.currentWh + "-RTN-01", sku: doc.sku, batch: "RTN-" + id, status: "available", qty: doc.qty }, "销售退货", id);
-    else WMS.addStock(state, { wh: state.currentWh, zone: state.currentWh + "-NG", cell: state.currentWh + "-NG-01", sku: doc.sku, batch: "RTN-" + id, status: "defective", qty: doc.qty }, "退货不良", id);
+    if (result === "良品") WMS.addStock(state, withDim({ wh: state.currentWh, zone: state.currentWh + "-RTN", cell: state.currentWh + "-RTN-01", sku: doc.sku, batch: "RTN-" + id, status: "available", qty: doc.qty }, doc), "销售退货", id);
+    else WMS.addStock(state, withDim({ wh: state.currentWh, zone: state.currentWh + "-NG", cell: state.currentWh + "-NG-01", sku: doc.sku, batch: "RTN-" + id, status: "defective", qty: doc.qty }, doc), "退货不良", id);
     if (code) { code.status = result === "报废" ? "报废" : "退回"; logIface(state, "DPP", "回写", code.code, code.status); }
     WMS.audit(state, "销售退货", id, "待签收", result);
   }
 
   function otherInbound(state, sku, qty, reason) {
-    WMS.addStock(state, { wh: state.currentWh, zone: state.currentWh + "-RCV", cell: state.currentWh + "-RCV-01", sku, batch: "OTH-" + Date.now().toString().slice(-4), status: "available", qty: Number(qty) }, "其他入库", reason);
-    state.otherIns.unshift({ sku, qty: Number(qty), reason, user: user(state).name });
+    const dim = { bizType: "标准品", custCode: "CS", custMark: "" };
+    WMS.addStock(state, withDim({ wh: state.currentWh, zone: state.currentWh + "-RCV", cell: state.currentWh + "-RCV-01", sku, batch: "OTH-" + Date.now().toString().slice(-4), status: "available", qty: Number(qty) }, dim), "其他入库", reason);
+    state.otherIns.unshift(withDim({ sku, qty: Number(qty), reason, user: user(state).name }, dim));
     WMS.audit(state, "其他入库", sku, "", reason);
   }
 
@@ -565,8 +589,9 @@
     const doc = state.defects.find((x) => x.id === id);
     if (!doc) throw new Error("不良记录不存在");
     doc.status = action;
-    if (action === "退供应商") state.supplierReturns.unshift({ id: "VR-" + id, sku: doc.sku, qty: doc.qty, status: "待出库" });
+    if (action === "退供应商") state.supplierReturns.unshift(withDim({ id: "VR-" + id, sku: doc.sku, qty: doc.qty, status: "待出库" }, doc));
     WMS.audit(state, "不良品处理", id, "待处理", action);
+    if (window.WMS_RMA) window.WMS_RMA.onDefectHandled(state, doc);
   }
 
   function shipSupplierReturn(state, id) {

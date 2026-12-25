@@ -61,9 +61,7 @@
     state.transfers = [
       { id: "TR-261223-01", from: "WH755", to: "WH049", sku: "CS-18650-3000", qty: 48, status: "待出库", node: "待出库", cartons: [] }
     ];
-    state.returns = [
-      { id: "RMA-261223-01", customer: "Nordic Cell", sku: "CS-18650-3000", qty: 2, dpp: "CS18650-000101", status: "待签收", result: "" }
-    ];
+    state.returns = [];
     state.otherIns = [];
     state.defects = [
       { id: "NG-261210-01", sku: "CS-EFT822SL", batch: "YM-20261210-002", qty: 16, type: "冻结待判", status: "待处理" }

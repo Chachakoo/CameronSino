@@ -1,5 +1,5 @@
 (function () {
-  const KEY = "cs-wms-v5";
+  const KEY = "cs-wms-v7";
   const STATUS = {
     available: "可用",
     locked: "锁定",
@@ -70,6 +70,7 @@
       if (!w.contact) w.contact = seedWh ? seedWh.contact : "";
     });
     if (dropPolandWarehouse(state)) save(state);
+    if (window.WMS_BIZ) window.WMS_BIZ.ensure(state);
     return state;
   }
   function save(state) { localStorage.setItem(KEY, JSON.stringify(state)); }
@@ -81,7 +82,7 @@
   }
 
   function findRow(state, key) {
-    return state.inventory.find((r) => r.wh === key.wh && r.cell === key.cell && r.sku === key.sku && r.batch === key.batch && r.status === key.status);
+    return state.inventory.find((r) => r.wh === key.wh && r.cell === key.cell && r.sku === key.sku && r.batch === key.batch && r.status === key.status && (!window.WMS_BIZ || WMS_BIZ.match(r, key)));
   }
 
   function ledgerMeta(state, docType, qty) {
@@ -100,23 +101,26 @@
 
   function addStock(state, row, docType, docNo) {
     if (!row.qty) return;
-    const found = findRow(state, row);
+    const nextRow = clone(row);
+    if (window.WMS_BIZ) WMS_BIZ.stamp(nextRow, nextRow);
+    const found = findRow(state, nextRow);
     const before = found ? found.qty : 0;
     if (found) {
-      found.qty += row.qty;
+      found.qty += nextRow.qty;
       found.updatedAt = now();
     } else {
-      const next = clone(row);
-      next.updatedAt = now();
-      state.inventory.push(next);
+      nextRow.updatedAt = now();
+      state.inventory.push(nextRow);
     }
-    const after = before + row.qty;
+    const after = before + nextRow.qty;
     const u = user(state);
-    const meta = ledgerMeta(state, docType, row.qty);
+    const meta = ledgerMeta(state, docType, nextRow.qty);
+    const dim = window.WMS_BIZ ? WMS_BIZ.dims(nextRow) : { bizType: nextRow.bizType || "标准品", custCode: nextRow.custCode || "CS", custMark: nextRow.custMark || "" };
     state.ledger.unshift({
-      id: meta.id, time: now(), docType, changeType: meta.changeType, docNo, sku: row.sku, batch: row.batch,
-      cell: row.cell, zone: row.zone || (found && found.zone) || "", qty: row.qty, before, after,
-      reason: meta.reason, user: u.name, status: row.status, wh: row.wh
+      id: meta.id, time: now(), docType, changeType: meta.changeType, docNo, sku: nextRow.sku, batch: nextRow.batch,
+      cell: nextRow.cell, zone: nextRow.zone || (found && found.zone) || "", qty: nextRow.qty, before, after,
+      reason: meta.reason, user: u.name, status: nextRow.status, wh: nextRow.wh,
+      bizType: dim.bizType, custCode: dim.custCode, custMark: dim.custMark
     });
   }
 
@@ -127,24 +131,34 @@
     found.qty -= qty;
     found.updatedAt = now();
     const zone = found.zone;
+    const dim = window.WMS_BIZ ? WMS_BIZ.dims(found) : { bizType: found.bizType || "标准品", custCode: found.custCode || "CS", custMark: found.custMark || "" };
     if (found.qty === 0) state.inventory = state.inventory.filter((r) => r !== found);
     const u = user(state);
     const meta = ledgerMeta(state, docType, -qty);
     state.ledger.unshift({
       id: meta.id, time: now(), docType, changeType: meta.changeType, docNo, sku: key.sku, batch: key.batch,
       cell: key.cell, zone: zone || key.zone || "", qty: -qty, before, after: before - qty,
-      reason: meta.reason, user: u.name, status: key.status, wh: key.wh
+      reason: meta.reason, user: u.name, status: key.status, wh: key.wh,
+      bizType: dim.bizType, custCode: dim.custCode, custMark: dim.custMark
     });
   }
 
   function loc(state, wh, zoneType) {
     const zone = state.zones.find((z) => z.wh === wh && (z.type === zoneType || z.typeName === zoneType || String(z.code).endsWith("-" + zoneType)));
-    return state.locations.find((l) => l.zone === zone.code);
+    if (!zone) throw new Error("仓库缺少" + zoneType + "作业库区");
+    const found = state.locations.find((l) => l.zone === zone.code);
+    if (!found) throw new Error("仓库缺少" + zoneType + "作业库位");
+    return found;
   }
 
-  function recommendCell(state, wh, sku) {
-    const existing = state.inventory.find((r) => r.wh === wh && r.sku === sku && (r.status === "available" || r.status === "pending_putaway"));
+  function recommendCell(state, wh, sku, bizType) {
+    const oem = bizType === "OEM";
+    const existing = state.inventory.find((r) => r.wh === wh && r.sku === sku && (r.status === "available" || r.status === "pending_putaway") && (!oem || r.bizType === "OEM") && (oem || r.bizType !== "OEM"));
     if (existing) return existing.cell;
+    if (oem && window.WMS_BIZ) {
+      const cell = WMS_BIZ.oemCell(state, wh);
+      if (cell) return cell;
+    }
     const occupied = new Set(state.inventory.filter((r) => r.wh === wh).map((r) => r.cell));
     const empty = state.locations.find((l) => l.wh === wh && l.zone.endsWith("-STO") && !occupied.has(l.code));
     return (empty || loc(state, wh, "STO")).code;
@@ -169,10 +183,15 @@
     if (!qty || qty <= 0) throw new Error("预报数量必须大于 0");
     if (!eta) throw new Error("请填写预计到货日期");
     if (!state.products.some((p) => p.sku === sku)) throw new Error("型号不存在");
+    const dim = window.WMS_BIZ ? WMS_BIZ.assertForm(state, form, { inbound: true }) : { bizType: form.bizType || "标准品", custCode: form.custCode || "CS", custMark: form.custMark || "" };
     const id = "ASN-" + String(state.asns.length + 1).padStart(2, "0") + Date.now().toString().slice(-6);
-    state.asns.unshift({ id, po, supplier, wh, eta, status: "待到货", cartons: Number(form.cartons || 1), lines: [{ sku, qty }], sign: null, iqc: null, batch: null });
+    state.asns.unshift({ id, po, supplier, wh, eta, status: "待到货", cartons: Number(form.cartons || 1), bizType: dim.bizType, custCode: dim.custCode, custMark: dim.custMark, lines: [{ sku, qty, bizType: dim.bizType, custCode: dim.custCode, custMark: dim.custMark }], sign: null, iqc: null, batch: null });
     audit(state, "新增采购入库", id, "", po);
     return id;
+  }
+
+  function asnDim(doc, line) {
+    return window.WMS_BIZ ? WMS_BIZ.payload({}, line && line.bizType ? line : doc) : { bizType: (line && line.bizType) || doc.bizType || "标准品", custCode: (line && line.custCode) || doc.custCode || "CS", custMark: (line && line.custMark) || doc.custMark || "" };
   }
 
   function signAsn(state, id, cartons, damage) {
@@ -183,7 +202,7 @@
     doc.status = "待IQC";
     doc.lines.forEach((line) => {
       const cell = loc(state, doc.wh, "IQC").code;
-      addStock(state, { wh: doc.wh, zone: doc.wh + "-IQC", cell, sku: line.sku, batch: "待检-" + doc.id, status: "qc_hold", qty: line.qty }, "到货签收", doc.id);
+      addStock(state, Object.assign({ wh: doc.wh, zone: doc.wh + "-IQC", cell, sku: line.sku, batch: "待检-" + doc.id, status: "qc_hold", qty: line.qty }, asnDim(doc, line)), "到货签收", doc.id);
     });
     audit(state, "到仓签收", doc.id, "待到货", "待IQC");
   }
@@ -194,15 +213,16 @@
     const bad = Number(defectQty || 0);
     doc.iqc = { pass: !!pass, defectQty: bad, defectType: defectType || "", user: user(state).name, time: now() };
     doc.lines.forEach((line) => {
-      const from = { wh: doc.wh, cell: loc(state, doc.wh, "IQC").code, sku: line.sku, batch: "待检-" + doc.id, status: "qc_hold" };
+      const dim = asnDim(doc, line);
+      const from = Object.assign({ wh: doc.wh, cell: loc(state, doc.wh, "IQC").code, sku: line.sku, batch: "待检-" + doc.id, status: "qc_hold" }, dim);
       removeStock(state, from, line.qty, "IQC", doc.id);
       const ng = pass ? bad : line.qty;
       const good = line.qty - ng;
       if (ng > 0) {
-        addStock(state, { wh: doc.wh, zone: doc.wh + "-NG", cell: loc(state, doc.wh, "NG").code, sku: line.sku, batch: "待检-" + doc.id, status: "defective", qty: ng }, "IQC不合格", doc.id);
+        addStock(state, Object.assign({ wh: doc.wh, zone: doc.wh + "-NG", cell: loc(state, doc.wh, "NG").code, sku: line.sku, batch: "待检-" + doc.id, status: "defective", qty: ng }, dim), "IQC不合格", doc.id);
       }
       if (good > 0) {
-        addStock(state, { wh: doc.wh, zone: doc.wh + "-RCV", cell: loc(state, doc.wh, "RCV").code, sku: line.sku, batch: "待收货-" + doc.id, status: "pending_putaway", qty: good }, "IQC合格", doc.id);
+        addStock(state, Object.assign({ wh: doc.wh, zone: doc.wh + "-RCV", cell: loc(state, doc.wh, "RCV").code, sku: line.sku, batch: "待收货-" + doc.id, status: "pending_putaway", qty: good }, dim), "IQC合格", doc.id);
       }
     });
     doc.status = pass || bad < doc.lines[0].qty ? "待收货" : "已关闭";
@@ -215,17 +235,18 @@
     const line = doc.lines[0];
     const got = Number(qty);
     if (!got || got <= 0) throw new Error("收货数量必须大于 0");
-    const pending = state.inventory.find((r) => r.sku === line.sku && r.batch === "待收货-" + doc.id && r.status === "pending_putaway");
+    const dim = asnDim(doc, line);
+    const pending = state.inventory.find((r) => r.sku === line.sku && r.batch === "待收货-" + doc.id && r.status === "pending_putaway" && (!window.WMS_BIZ || WMS_BIZ.match(r, dim)));
     if (!pending) throw new Error("没有待收货库存");
     if (got > pending.qty) throw new Error("收货数量超过合格数量");
     state.seq += 1;
     const batch = doc.supplier + "-" + doc.eta.replaceAll("-", "") + "-" + String(state.seq).padStart(3, "0");
     removeStock(state, pending, got, "批次收货", doc.id);
-    addStock(state, { wh: doc.wh, zone: pending.zone, cell: pending.cell, sku: line.sku, batch, status: "pending_putaway", qty: got }, "批次收货", doc.id);
+    addStock(state, Object.assign({ wh: doc.wh, zone: pending.zone, cell: pending.cell, sku: line.sku, batch, status: "pending_putaway", qty: got }, dim), "批次收货", doc.id);
     doc.batch = batch;
     doc.receivedQty = got;
     doc.status = "待上架";
-    doc.suggestCell = recommendCell(state, doc.wh, line.sku);
+    doc.suggestCell = recommendCell(state, doc.wh, line.sku, dim.bizType);
     audit(state, "按批次收货", doc.id, "待收货", batch);
   }
 
@@ -235,10 +256,12 @@
     const target = state.locations.find((l) => l.code === cell && l.wh === doc.wh);
     if (!target) throw new Error("库位不存在或不属于当前仓库");
     const line = doc.lines[0];
-    const row = state.inventory.find((r) => r.sku === line.sku && r.batch === doc.batch && r.status === "pending_putaway");
+    const dim = asnDim(doc, line);
+    if (window.WMS_BIZ) WMS_BIZ.assertOemLoc(state, target.code, dim.bizType);
+    const row = state.inventory.find((r) => r.sku === line.sku && r.batch === doc.batch && r.status === "pending_putaway" && (!window.WMS_BIZ || WMS_BIZ.match(r, dim)));
     if (!row) throw new Error("没有待上架库存");
     removeStock(state, row, row.qty, "上架", doc.id);
-    addStock(state, { wh: doc.wh, zone: target.zone, cell: target.code, sku: line.sku, batch: doc.batch, status: "available", qty: doc.receivedQty }, "上架", doc.id);
+    addStock(state, Object.assign({ wh: doc.wh, zone: target.zone, cell: target.code, sku: line.sku, batch: doc.batch, status: "available", qty: doc.receivedQty }, dim), "上架", doc.id);
     doc.putawayCell = target.code;
     doc.status = "已完成";
     audit(state, "上架确认", doc.id, "待上架", target.code);
@@ -252,7 +275,7 @@
       const location = state.locations.find((l) => l.code === cell && l.wh === wh);
       if (!location) throw new Error("第 " + (idx + 1) + " 行库位无效");
       if (!state.products.some((p) => p.sku === sku)) throw new Error("第 " + (idx + 1) + " 行型号不存在");
-      addStock(state, { wh, zone: location.zone, cell, sku, batch, status: "available", qty: Number(qty) }, "期初", "OPEN-" + wh);
+      addStock(state, { wh, zone: location.zone, cell, sku, batch, status: "available", qty: Number(qty), bizType: "标准品", custCode: "CS" }, "期初", "OPEN-" + wh);
     });
     audit(state, "期初库存导入", "OPEN", "", String(lines.length) + " 行");
   }
@@ -277,9 +300,9 @@
     const location = state.locations.find((l) => l.code === doc.cell);
     if (!location) throw new Error("库位不存在");
     if (doc.qty > 0) {
-      addStock(state, { wh: location.wh, zone: location.zone, cell: doc.cell, sku: doc.sku, batch: doc.batch, status: "available", qty: doc.qty }, "库存调整", id);
+      addStock(state, Object.assign({ wh: location.wh, zone: location.zone, cell: doc.cell, sku: doc.sku, batch: doc.batch, status: "available", qty: doc.qty }, window.WMS_BIZ ? WMS_BIZ.dims(doc) : {}), "库存调整", id);
     } else {
-      removeStock(state, { wh: location.wh, cell: doc.cell, sku: doc.sku, batch: doc.batch, status: "available" }, Math.abs(doc.qty), "库存调整", id);
+      removeStock(state, Object.assign({ wh: location.wh, cell: doc.cell, sku: doc.sku, batch: doc.batch, status: "available" }, window.WMS_BIZ ? WMS_BIZ.dims(doc) : {}), Math.abs(doc.qty), "库存调整", id);
     }
     doc.status = "已生效";
     audit(state, "审批库存调整", id, "待审批", "已生效");
