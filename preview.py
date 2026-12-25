@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Serve the WMS folder locally and reload the browser when files change.
+"""Serve the local WMS / OPS / PMC apps and reload the browser when files change.
 
 This script is only for a computer that already has the repository.
 It does not publish the app. With --pull, it fast-forwards a clean checkout
@@ -20,6 +20,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
 WMS = ROOT / "wms"
+APP_DIRS = [ROOT / "wms", ROOT / "ops", ROOT / "pmc", ROOT / "shell"]
 BRANCH = "cursor/wms-phase1-a206"
 WATCH_SUFFIXES = {".html", ".css", ".js", ".json", ".svg", ".png", ".jpg", ".webp", ".ico"}
 
@@ -45,16 +46,19 @@ RELOAD_SNIPPET = """
 
 def content_rev() -> str:
     digest = hashlib.sha1()
-    if not WMS.is_dir():
-        return "missing"
-    for path in sorted(WMS.rglob("*")):
-        if not path.is_file() or path.suffix.lower() not in WATCH_SUFFIXES:
+    found = False
+    for folder in APP_DIRS:
+        if not folder.is_dir():
             continue
-        stat = path.stat()
-        digest.update(str(path.relative_to(WMS)).encode())
-        digest.update(str(stat.st_mtime_ns).encode())
-        digest.update(str(stat.st_size).encode())
-    return digest.hexdigest()[:16]
+        found = True
+        for path in sorted(folder.rglob("*")):
+            if not path.is_file() or path.suffix.lower() not in WATCH_SUFFIXES:
+                continue
+            stat = path.stat()
+            digest.update(str(path.relative_to(ROOT)).encode())
+            digest.update(str(stat.st_mtime_ns).encode())
+            digest.update(str(stat.st_size).encode())
+    return digest.hexdigest()[:16] if found else "missing"
 
 
 def git(*args: str) -> subprocess.CompletedProcess[str]:
@@ -105,7 +109,7 @@ def watch_remote(stop: threading.Event, interval: float) -> None:
 
 class PreviewHandler(SimpleHTTPRequestHandler):
     def __init__(self, *args, **kwargs):
-        super().__init__(*args, directory=str(WMS), **kwargs)
+        super().__init__(*args, directory=str(ROOT), **kwargs)
 
     def log_message(self, fmt: str, *args) -> None:
         if self.path.startswith("/__preview/"):
@@ -117,7 +121,28 @@ class PreviewHandler(SimpleHTTPRequestHandler):
         super().end_headers()
 
     def do_GET(self) -> None:
-        if self.path.split("?", 1)[0] == "/__preview/rev":
+        path = self.path.split("?", 1)[0]
+        if path in {"/", "/index.html"}:
+            self.send_response(302)
+            self.send_header("Location", "/wms/index.html")
+            self.end_headers()
+            return
+        if path in {"/mes", "/mes/", "/mes/index.html"}:
+            self.send_response(302)
+            self.send_header("Location", "/wms/index.html#/pmc/scheduling")
+            self.end_headers()
+            return
+        if path in {"/ops", "/ops/"}:
+            self.send_response(302)
+            self.send_header("Location", "/ops/index.html")
+            self.end_headers()
+            return
+        if path in {"/pmc", "/pmc/"}:
+            self.send_response(302)
+            self.send_header("Location", "/pmc/index.html")
+            self.end_headers()
+            return
+        if path == "/__preview/rev":
             body = json.dumps({"rev": content_rev()}).encode()
             self.send_response(200)
             self.send_header("Content-Type", "application/json; charset=utf-8")
@@ -167,7 +192,9 @@ def main() -> int:
         threading.Thread(target=watch_remote, args=(stop, args.interval), daemon=True).start()
 
     server = ThreadingHTTPServer(("127.0.0.1", args.port), PreviewHandler)
-    print(f"本地预览：http://127.0.0.1:{args.port}/index.html", flush=True)
+    print(f"本地预览：http://127.0.0.1:{args.port}/wms/index.html", flush=True)
+    print(f"OPS：http://127.0.0.1:{args.port}/wms/index.html#/ops/b2b-processing", flush=True)
+    print(f"PMC：http://127.0.0.1:{args.port}/wms/index.html#/pmc/scheduling", flush=True)
     if args.pull:
         print(f"已开启自动拉取 {BRANCH}。代码更新后，打开的页面会自己刷新。", flush=True)
     else:

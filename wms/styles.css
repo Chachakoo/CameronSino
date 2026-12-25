@@ -136,6 +136,16 @@ a { color: inherit; }
   border-radius: 4px;
 }
 .search-pop button:hover { background: var(--offset); }
+.sys-switch { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--nav-text); white-space: nowrap; }
+.sys-switch select {
+  height: 32px;
+  min-width: 148px;
+  background: var(--nav-2);
+  color: var(--surface);
+  border: 1px solid var(--nav-line);
+  border-radius: 4px;
+  padding: 0 8px;
+}
 .top-select { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--nav-text); white-space: nowrap; }
 .top-select select {
   height: 32px;
@@ -340,6 +350,14 @@ input:focus, select:focus, textarea:focus { border-color: var(--brand); box-shad
 .btn:disabled { opacity: .45; cursor: not-allowed; }
 
 .list-card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-lg); overflow: hidden; box-shadow: var(--shadow); }
+.mod-table th:last-child, .mod-table td:last-child {
+  position: sticky;
+  right: 0;
+  background: var(--surface);
+  box-shadow: -8px 0 8px -8px var(--scrim);
+}
+.mod-table th:last-child { background: var(--offset); }
+.mod-table tbody tr:hover td:last-child { background: var(--row-hover); }
 .tabs { display: flex; gap: 4px; overflow-x: auto; padding: 0 16px; border-bottom: 1px solid var(--divider); background: var(--surface); }
 .tab {
   border: 0;
@@ -671,7 +689,8 @@ body.modal-open .flash {
 }
 @media (max-width: 900px) {
   .icon-btn { display: grid; }
-  .top-select span, .user-chip, .brand-text small, .topbar .btn.secondary, .top-select + .top-select { display: none; }
+  .top-select span, .sys-switch span, .user-chip, .brand-text small, .topbar .btn.secondary, .top-select + .top-select { display: none; }
+  .sys-switch select { min-width: 112px; }
   .brand-text { font-size: 14px; }
   .top-search { max-width: none; }
   .topbar { gap: 8px; padding: 0 10px; }

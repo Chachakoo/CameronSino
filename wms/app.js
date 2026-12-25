@@ -51,6 +51,10 @@
     return !!(id && legacy[id] === hash);
   }
   function groupOf(hash) {
+    if (window.WMS_MODULES && WMS_MODULES.isModuleHash(hash)) {
+      const page = WMS_MODULES.findPage(hash);
+      return page ? page.group : WMS_MODULES.label(WMS_MODULES.moduleOf(hash));
+    }
     const found = routes.find(([, items]) => items.some(([href]) => navMatch(hash, href)));
     return found ? found[0] : "作业看板";
   }
@@ -204,6 +208,13 @@
           <span class="brand-mark">CS</span>
           <span class="brand-text">仓库管理 WMS<small>示例作业台</small></span>
         </a>
+        <label class="sys-switch"><span>模块</span>
+          <select id="sysSwitch" aria-label="切换模块">
+            <option value="wms" selected>WMS 仓库管理</option>
+            <option value="ops">OPS 订单履约</option>
+            <option value="pmc">PMC 生产计划</option>
+          </select>
+        </label>
         <div class="top-search">
           <input id="pageSearch" placeholder="搜索页面" value="${esc(searchText)}" />
           ${hits.length ? `<div class="search-pop">${hits.map(([href, label, group]) => `<button type="button" data-go="${href}"><span>${esc(label)}</span><span class="muted">${esc(group)}</span></button>`).join("")}</div>` : ""}
@@ -630,8 +641,21 @@
   };
 
   function bind() {
+    if (window.WMS_MODULES && WMS_MODULES.isModuleHash(location.hash || "")) {
+      document.body.classList.add("erp-mode");
+      WMS_MODULES.bind({ render });
+      armButtons();
+      return;
+    }
+    document.body.classList.remove("erp-mode");
     $("#wh").onchange = (e) => { state.currentWh = e.target.value; saveAndRender(); };
     $("#user").onchange = (e) => { state.currentUserId = e.target.value; saveAndRender(); };
+    const sysSwitch = $("#sysSwitch");
+    if (sysSwitch) sysSwitch.onchange = (e) => {
+      const next = e.target.value;
+      if (next === "ops" || next === "pmc") location.hash = WMS_MODULES.defaultHash(next);
+      else location.hash = "#/home";
+    };
     $("#reset").onclick = () => { state = WMS.reset(); whEdit = null; if (window.WMS_MASTER_RESET) window.WMS_MASTER_RESET(); if (window.WMS_STOCK_RESET) window.WMS_STOCK_RESET(); if (window.WMS_FLOW_RESET) window.WMS_FLOW_RESET(); flash = { text: "已恢复示例数据" }; render(); };
     const menuBtn = $("#menuBtn");
     if (menuBtn) menuBtn.onclick = () => { navOpen = !navOpen; render(); };
@@ -932,6 +956,16 @@
 
   function render() {
     const hash = location.hash || "#/home";
+    if (window.WMS_MODULES && WMS_MODULES.isModuleHash(hash)) {
+      const view = WMS_MODULES.shell(hash);
+      document.body.classList.add("erp-mode");
+      document.title = view.title;
+      document.getElementById("app").innerHTML = view.html;
+      bind();
+      lastHash = hash;
+      return;
+    }
+    document.body.classList.remove("erp-mode");
     const known = hash === "#/barcodes" || hash === "#/f/WMS-0308" || pages[hash] || (window.WMS_PAGES && window.WMS_PAGES[hash]);
     const page = (hash === "#/barcodes" || hash === "#/f/WMS-0308") ? home : (pages[hash] || (window.WMS_PAGES && window.WMS_PAGES[hash]) || notFound);
     if (!known && hash !== "#/home" && hash !== "") {
@@ -973,7 +1007,7 @@
       render();
       return;
     }
-    flash = null; navOpen = false; searchText = ""; whEdit = null; whErrors = {}; whDraft = null; confirmKey = ""; if (window.WMS_MASTER_RESET) window.WMS_MASTER_RESET(); if (window.WMS_STOCK_RESET) window.WMS_STOCK_RESET(); if (window.WMS_FLOW_RESET) window.WMS_FLOW_RESET(); render();
+    flash = null; navOpen = false; searchText = ""; whEdit = null; whErrors = {}; whDraft = null; confirmKey = ""; if (window.WMS_MODULES) window.WMS_MODULES.resetView(); if (window.WMS_MASTER_RESET) window.WMS_MASTER_RESET(); if (window.WMS_STOCK_RESET) window.WMS_STOCK_RESET(); if (window.WMS_FLOW_RESET) window.WMS_FLOW_RESET(); render();
   });
   if (!location.hash) location.hash = "#/home";
   render();
