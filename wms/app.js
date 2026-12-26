@@ -269,9 +269,9 @@
         </div>
         <label class="top-select"><span>仓库</span><select id="wh">${(WMS.user(state).role === "主管" && ((location.hash || "#/home") === "#/home" || location.hash === "#/f/WMS-2001") ? `<option value="ALL" ${state.homeScope === "ALL" ? "selected" : ""}>全部仓库</option>` : "")}${state.warehouses.map((w) => `<option value="${w.code}" ${state.homeScope !== "ALL" && w.code === state.currentWh ? "selected" : ""}>${esc(w.name)} ${esc(w.code)}</option>`).join("")}</select></label>
         <label class="top-select"><span>用户</span><select id="user">${state.users.map((u) => `<option value="${u.id}" ${u.id === state.currentUserId ? "selected" : ""}>${esc(u.name)} · ${esc(u.role)}</option>`).join("")}</select></label>
-        <a class="btn secondary" href="#/pda">PDA作业</a>
         <button class="btn secondary" id="reset">恢复示例</button>
         <div class="user-chip"><span class="avatar">${esc(user.name.slice(0, 1))}</span><span>${esc(user.name)} · ${esc(user.role === "主管" && state.homeScope === "ALL" && ((location.hash || "#/home") === "#/home" || location.hash === "#/f/WMS-2001") ? "全部仓库" : whName(state.currentWh))}</span></div>
+        <a class="btn secondary top-pda" href="#/pda">PDA作业</a>
       </header>
       <div class="layout">
         <nav class="sidebar ${navOpen ? "open" : ""}" aria-label="业务模块">
@@ -449,8 +449,8 @@
   function locations() { return masterPage(); }
 
   function products() {
-    return layout("产品列表", "型号来自示例主数据。仓储属性包括尺寸、重量、电池参数和默认包装方案。CS-EFT822SL 的尺寸重量取自此前只读看到的产品详情，其余型号是包装设计里的演示尺寸。", table(
-      ["型号", "名称", "体系", "电压", "容量", "Wh", "尺寸 mm", "净重 g", "DPP", "默认方案"],
+    return layout("产品列表", "SKU来自示例主数据。仓储属性包括尺寸、重量、电池参数和默认包装方案。CS-EFT822SL 的尺寸重量取自此前只读看到的产品详情，其余SKU是包装设计里的演示尺寸。", table(
+      ["SKU", "名称", "体系", "电压", "容量", "Wh", "尺寸 mm", "净重 g", "DPP", "默认方案"],
       state.products.map((p) => `<tr><td>${esc(p.sku)}</td><td>${esc(p.name)}</td><td>${esc(p.chemistry)}</td><td class="num">${p.voltage}</td><td class="num">${p.mah}</td><td class="num">${p.wh}</td><td>${p.l}×${p.w}×${p.h}</td><td class="num">${p.netG}</td><td>${p.dpp ? "需要" : "不需要"}</td><td>${esc(p.scheme || "未配置")}</td></tr>`)
     ));
   }
@@ -458,7 +458,7 @@
   function dgPage() {
     const today = "2026-12-23";
     return layout("DG危险品属性", "UN38.3 或 MSDS 缺失、过期时，后续出库阶段会拦截。本阶段先把属性和风险标出来。", table(
-      ["型号", "UN", "包装说明", "Section", "UN38.3", "有效期", "MSDS", "标签", "出库风险"],
+      ["SKU", "UN", "包装说明", "Section", "UN38.3", "有效期", "MSDS", "标签", "出库风险"],
       state.dg.map((d) => {
         const missing = d.un && (!d.un383 || !d.msds);
         const expired = d.un383Exp && d.un383Exp < today;
@@ -489,7 +489,7 @@
         <select id="recSku">${state.products.map((p) => `<option>${esc(p.sku)}</option>`).join("")}</select>
         <button class="btn" id="recommend">生成推荐方案</button>
       </div>
-      ${table(["方案", "型号", "产品盒", "小盒", "外箱", "每箱电池数", "状态", "操作"], rows)}
+      ${table(["方案", "SKU", "产品盒", "小盒", "外箱", "每箱电池数", "状态", "操作"], rows)}
     `);
   }
 
@@ -513,7 +513,7 @@
       <div class="note">示例预约 ASN-20261223-01 可按按钮走完。签收会把 200 块记入待检；上架前这些数量不计入可用。</div>
       <div class="list-card">
         <div class="tabs">${tabs.map((tab) => `<button type="button" class="tab ${asnTab === tab ? "active" : ""}" data-asn-tab="${tab}">${tab || "全部"}</button>`).join("")}</div>
-        <div class="table-wrap"><table><thead><tr>${["ASN", "采购单", "供应商", "型号", "数量", "状态", "批次", "操作"].map((h) => `<th>${h}</th>`).join("")}</tr></thead><tbody>${rows.join("") || emptyRow(8, "没有到货预约", "切换页签或仓库后再查看。")}</tbody></table></div>
+        <div class="table-wrap"><table><thead><tr>${["ASN", "采购单", "供应商", "SKU", "数量", "状态", "批次", "操作"].map((h) => `<th>${h}</th>`).join("")}</tr></thead><tbody>${rows.join("") || emptyRow(8, "没有到货预约", "切换页签或仓库后再查看。")}</tbody></table></div>
       </div>
     `);
   }
@@ -521,12 +521,12 @@
   function inbound() {
     const rows = state.asns.map((a) => `<tr><td>${esc(a.id)}</td><td>采购到货</td><td>${esc(whName(a.wh))}</td><td>${esc(a.lines[0].sku)}</td><td>${a.lines[0].qty}</td><td>${statusTag(a.status)}</td><td>${esc(a.batch || "—")}</td><td>${esc(a.putawayCell || "—")}</td></tr>`);
     return layout("入库单", "统一查看采购到货。销售退货和其他入库在入库分组里单独处理。", table(
-      ["单号", "类型", "仓库", "型号", "数量", "状态", "批次", "上架库位"], rows
+      ["单号", "类型", "仓库", "SKU", "数量", "状态", "批次", "上架库位"], rows
     ));
   }
 
   function opening() {
-    return layout("期初库存导入", "每行：仓库编码,库位码,型号,批次,数量。导入后直接成为可用库存，并写期初流水。", `
+    return layout("期初库存导入", "每行：仓库编码,库位码,SKU,批次,数量。导入后直接成为可用库存，并写期初流水。", `
       <textarea id="openText" class="full" rows="6">WH001,WH001-01-A2,CS-18650-3000,US-OPEN-001,24</textarea>
       <div class="toolbar block-gap"><button class="btn" id="openGo">校验并导入</button></div>
     `);
@@ -541,17 +541,17 @@
       .filter((r) => !status || r.status === status)
       .map((r) => `<tr><td>${esc(r.sku)}</td><td>${esc(r.cell)}</td><td>${esc(r.zone)}</td><td>${esc(r.batch)}</td><td>${stockTag(r.status)}</td><td class="num">${r.qty}</td></tr>`);
     const sum = WMS.stockSummary(state, state.currentWh);
-    return layout("多维库存", "按仓库、库位、批次和状态查看。同一型号可以分布在多个库位。", `
+    return layout("多维库存", "按仓库、库位、批次和状态查看。同一SKU可以分布在多个库位。", `
       <div class="grid kpis">
         ${[["在库", sum.onHand], ["可用", sum.available], ["锁定", sum.locked], ["冻结", sum.frozen], ["待检", sum.qc], ["待上架", sum.pending]].map(([k, v]) => `<div class="kpi"><div class="k">${k}</div><div class="v">${v}</div></div>`).join("")}
       </div>
       <div class="list-card block-gap">
         <div class="filters">
-          <input id="invQ" placeholder="型号 / 库位 / 批次" value="${esc(q)}" />
+          <input id="invQ" placeholder="SKU / 库位 / 批次" value="${esc(q)}" />
           <select id="invStatus"><option value="">全部状态</option>${Object.entries(WMS.STATUS).map(([k, v]) => `<option value="${k}" ${status === k ? "selected" : ""}>${v}</option>`).join("")}</select>
           <button class="btn" id="invSearch">查询</button>
         </div>
-        <div class="table-wrap"><table><thead><tr>${["型号", "库位", "库区", "批次", "状态", "数量"].map((h) => `<th>${h}</th>`).join("")}</tr></thead><tbody>${rows.join("") || emptyRow(6, "没有库存记录", "调整筛选条件后再查询。")}</tbody></table></div>
+        <div class="table-wrap"><table><thead><tr>${["SKU", "库位", "库区", "批次", "状态", "数量"].map((h) => `<th>${h}</th>`).join("")}</tr></thead><tbody>${rows.join("") || emptyRow(6, "没有库存记录", "调整筛选条件后再查询。")}</tbody></table></div>
         ${rows.length > 200 ? `<p class="muted list-note">结果超过 200 行，请缩小筛选范围。</p>` : ""}
       </div>
     `);
@@ -562,7 +562,7 @@
       `<tr><td>${esc(r.time.replace("T", " ").slice(0, 19))}</td><td>${esc(r.docType)}</td><td>${esc(r.docNo)}</td><td>${esc(r.sku)}</td><td>${esc(r.batch)}</td><td>${esc(r.cell)}</td><td>${esc(WMS.STATUS[r.status] || r.status)}</td><td class="num">${r.qty}</td><td class="num">${r.before} → ${r.after}</td><td>${esc(r.user)}</td></tr>`
     );
     return layout("库存流水", "每次签收、质检、收货、上架、期初和调整都会留下变动前后数量。", table(
-      ["时间", "单据类型", "单号", "型号", "批次", "库位", "状态", "变动", "前后", "操作人"], rows
+      ["时间", "单据类型", "单号", "SKU", "批次", "库位", "状态", "变动", "前后", "操作人"], rows
     ));
   }
 
@@ -570,14 +570,14 @@
     const rows = state.adjustments.map((a) => `<tr><td>${esc(a.id)}</td><td>${esc(a.sku)}</td><td>${esc(a.cell)}</td><td>${esc(a.batch)}</td><td class="num">${a.qty}</td><td>${esc(a.reason)}</td><td>${statusTag(a.status)}</td><td class="ops">${a.status === "待审批" ? `<button type="button" class="linkish" data-adj-ok="${a.id}">通过</button><button type="button" class="linkish" data-adj-no="${a.id}">驳回</button>` : ""}</td></tr>`);
     return layout("库存调整", "库存不能直接删除。调整单提交后，需切换到主管账号审批才会改库存。", `
       <div class="form-grid panel">
-        <label><span class="lbl">型号<span class="req">*</span></span><input id="adjSku" value="CS-18650-3000" /></label>
+        <label><span class="lbl">SKU<span class="req">*</span></span><input id="adjSku" value="CS-18650-3000" /></label>
         <label><span class="lbl">库位<span class="req">*</span></span><input id="adjCell" value="WH755-01-A1" /></label>
         <label><span class="lbl">批次<span class="req">*</span></span><input id="adjBatch" value="HL-20261201-001" /></label>
         <label><span class="lbl">数量，负数为减少<span class="req">*</span></span><input id="adjQty" value="-2" /></label>
         <label><span class="lbl">原因<span class="req">*</span></span><input id="adjReason" value="错录修正" /></label>
       </div>
       <div class="toolbar block-gap"><button class="btn" id="adjGo">提交调整单</button></div>
-      ${table(["单号", "型号", "库位", "批次", "数量", "原因", "状态", "操作"], rows)}
+      ${table(["单号", "SKU", "库位", "批次", "数量", "原因", "状态", "操作"], rows)}
     `);
   }
 
@@ -601,7 +601,7 @@
     "#/locations": locations,
     "#/products": products,
     "#/dg": dgPage,
-    "#/oem": () => simpleTable("客户标/OEM标规则", "客户标与型号多对多。这里先维护示例规则。", ["客户", "型号", "标签模板", "条码", "允许 CS 品牌露出"], state.oemRules.map((r) => `<tr><td>${esc(r.customer)}</td><td>${esc(r.sku)}</td><td>${esc(r.template)}</td><td>${esc(r.barcode)}</td><td>${r.showCs ? "是" : "否"}</td></tr>`)),
+    "#/oem": () => simpleTable("客户标/OEM标规则", "客户标与SKU多对多。这里先维护示例规则。", ["客户", "SKU", "标签模板", "条码", "允许 CS 品牌露出"], state.oemRules.map((r) => `<tr><td>${esc(r.customer)}</td><td>${esc(r.sku)}</td><td>${esc(r.template)}</td><td>${esc(r.barcode)}</td><td>${r.showCs ? "是" : "否"}</td></tr>`)),
     "#/materials": materials,
     "#/schemes": schemes,
     "#/scan": scanPage,
@@ -656,7 +656,7 @@
       if (next === "ops" || next === "pmc") location.hash = WMS_MODULES.defaultHash(next);
       else location.hash = "#/home";
     };
-    $("#reset").onclick = () => { state = WMS.reset(); whEdit = null; if (window.WMS_MASTER_RESET) window.WMS_MASTER_RESET(); if (window.WMS_STOCK_RESET) window.WMS_STOCK_RESET(); if (window.WMS_FLOW_RESET) window.WMS_FLOW_RESET(); if (window.WMS_RMA_RESET) window.WMS_RMA_RESET(); if (window.WMS_OTHER_RESET) window.WMS_OTHER_RESET(); flash = { text: "已恢复示例数据" }; render(); };
+    $("#reset").onclick = () => { state = WMS.reset(); whEdit = null; if (window.WMS_MASTER_RESET) window.WMS_MASTER_RESET(); if (window.WMS_STOCK_RESET) window.WMS_STOCK_RESET(); if (window.WMS_FLOW_RESET) window.WMS_FLOW_RESET(); if (window.WMS_RMA_RESET) window.WMS_RMA_RESET(); if (window.WMS_OTHER_RESET) window.WMS_OTHER_RESET(); if (window.WMS_BASE_RESET) window.WMS_BASE_RESET(); flash = { text: "已恢复示例数据" }; render(); };
     const menuBtn = $("#menuBtn");
     if (menuBtn) menuBtn.onclick = () => { navOpen = !navOpen; render(); };
     document.querySelectorAll("[data-nav-toggle]").forEach((btn) => {
@@ -952,6 +952,13 @@
       save: (text) => saveAndRender(text || "已保存"),
       fail: (message) => { flash = { text: message, err: true }; render(); }
     });
+    if (window.WMS_BASE_BIND) window.WMS_BASE_BIND({
+      state: () => state,
+      run,
+      render,
+      save: (text) => saveAndRender(text || "已保存"),
+      fail: (message) => { flash = { text: message, err: true }; render(); }
+    });
     document.querySelectorAll(".filters input, .toolbar input, #locCodeQ").forEach((input) => {
       input.onkeydown = (ev) => {
         if (ev.key !== "Enter") return;
@@ -990,6 +997,14 @@
     }
     if (["#/f/WMS-2002", "#/f/WMS-2003", "#/f/WMS-2004"].indexOf(location.hash || "") >= 0) {
       location.hash = "#/home";
+      return;
+    }
+    if ((location.hash || "") === "#/f/WMS-0311") {
+      location.hash = "#/f/WMS-0303";
+      return;
+    }
+    if ((location.hash || "") === "#/f/WMS-2707") {
+      location.hash = "#/f/WMS-0409";
       return;
     }
     let hash = location.hash || "#/home";
@@ -1067,7 +1082,7 @@
       render();
       return;
     }
-    flash = null; navOpen = false; lastNavHash = null; searchText = ""; whEdit = null; whErrors = {}; whDraft = null; confirmKey = ""; if (window.WMS_MODULES) window.WMS_MODULES.resetView(); if (window.WMS_MASTER_RESET) window.WMS_MASTER_RESET(); if (window.WMS_STOCK_RESET) window.WMS_STOCK_RESET(); if (window.WMS_FLOW_RESET) window.WMS_FLOW_RESET(); if (window.WMS_RMA_RESET) window.WMS_RMA_RESET(); if (window.WMS_OTHER_RESET) window.WMS_OTHER_RESET(); if (window.WMS_ARCH_RESET) window.WMS_ARCH_RESET(); if (window.WMS_PDA) window.WMS_PDA.resetView(); if (window.WMS_HOME) window.WMS_HOME.resetView(); if (window.WMS_SCAN) window.WMS_SCAN.resetView(); render();
+    flash = null; navOpen = false; lastNavHash = null; searchText = ""; whEdit = null; whErrors = {}; whDraft = null; confirmKey = ""; if (window.WMS_MODULES) window.WMS_MODULES.resetView(); if (window.WMS_MASTER_RESET) window.WMS_MASTER_RESET(); if (window.WMS_STOCK_RESET) window.WMS_STOCK_RESET(); if (window.WMS_FLOW_RESET) window.WMS_FLOW_RESET(); if (window.WMS_RMA_RESET) window.WMS_RMA_RESET(); if (window.WMS_OTHER_RESET) window.WMS_OTHER_RESET(); if (window.WMS_ARCH_RESET) window.WMS_ARCH_RESET(); if (window.WMS_BASE_RESET) window.WMS_BASE_RESET(); if (window.WMS_PDA) window.WMS_PDA.resetView(); if (window.WMS_HOME) window.WMS_HOME.resetView(); if (window.WMS_SCAN) window.WMS_SCAN.resetView(); render();
   });
   if (!location.hash) location.hash = "#/home";
   render();

@@ -80,7 +80,7 @@
     restoreScroll();
   }
   function skuOpts(all) {
-    return (all ? [{ value: "", label: "全部型号" }] : []).concat(S().products.map((p) => ({ value: p.sku, label: p.sku })));
+    return (all ? [{ value: "", label: "全部SKU" }] : []).concat(S().products.map((p) => ({ value: p.sku, label: p.sku })));
   }
   function locOpts(wh) {
     return S().locations.filter((l) => l.wh === (wh || S().currentWh) && l.status !== "停用").map((l) => l.code);
@@ -115,22 +115,22 @@
     const view = uiState.fgView ? (s.fgIns || []).find((r) => r.id === uiState.fgView) : null;
     const form = uiState.fgForm ? kit().modal({
       maskId: "appModalMask", size: "form", kind: "form", title: "新增成品入库",
-      body: `<div class="form-grid">${select("fgSku", "型号", S().products[0].sku, S().products.map((p) => p.sku), true)}${field("fgQty", "数量", "8", true)}${select("fgCell", "库位", "WH755-01-A1", locOpts("WH755"), true)}${field("fgCarton", "箱号", "")}${field("fgSource", "来源单号", "成品入库")}${dimFields("fg", true, uiState.form)}</div>`,
+      body: `<div class="form-grid">${select("fgSku", "SKU", S().products[0].sku, S().products.map((p) => p.sku), true)}${field("fgQty", "数量", "8", true)}${select("fgCell", "库位", "WH755-01-A1", locOpts("WH755"), true)}${field("fgCarton", "箱号", "")}${field("fgSource", "来源单号", "成品入库")}${dimFields("fg", true, uiState.form)}</div>`,
       footer: `<button type="button" class="btn secondary" id="fgCancel">取消</button><button type="button" class="btn" id="fgSave">保存</button>`
     }) : "";
     const detail = view ? kit().modal({
       maskId: "appModalMask", size: "detail", kind: "detail", title: "成品入库详情",
-      body: `<div class="kv-grid">${kvItem("入库单", esc(view.id))}${kvItem("型号", esc(view.sku))}${kvItem("商品类型", esc(dimText(view).bizType))}${kvItem("客户标", esc(dimText(view).custCode))}${kvItem("数量", String(view.qty))}${kvItem("库位", esc(view.cell))}${kvItem("箱号", esc(view.carton))}${kvItem("来源", esc(view.source))}${kvItem("状态", statusTag(view.status))}${kvItem("操作人", esc(view.user))}${kvItem("时间", esc(fmt(view.time)))}</div>`,
+      body: `<div class="kv-grid">${kvItem("入库单", esc(view.id))}${kvItem("SKU", esc(view.sku))}${kvItem("商品类型", esc(dimText(view).bizType))}${kvItem("客户标", esc(dimText(view).custCode))}${kvItem("数量", String(view.qty))}${kvItem("库位", esc(view.cell))}${kvItem("箱号", esc(view.carton))}${kvItem("来源", esc(view.source))}${kvItem("状态", statusTag(view.status))}${kvItem("操作人", esc(view.user))}${kvItem("时间", esc(fmt(view.time)))}</div>`,
       footer: `<button type="button" class="btn secondary" id="fgViewClose">关闭</button>`
     }) : "";
     const rows = info.rows.map((r) => `<tr>
       <td>${esc(r.id)}</td><td>${esc(r.sku)}</td><td>${esc(dimText(r).bizType)}</td><td>${esc(dimText(r).custCode)}</td><td class="num">${r.qty}</td><td>${esc(r.cell)}</td><td>${esc(r.carton || "—")}</td><td>${esc(r.source || "—")}</td><td>${statusTag(r.status)}</td>
       <td>${kit().ops([linkBtn("详情", `data-fgview="${esc(r.id)}"`)].concat(r.status === "待入库" ? [linkBtn("确认入库", `data-fgok="${esc(r.id)}"`)] : []))}</td></tr>`);
     return head("WMS-0506", `<div class="list-card">
-      <div class="filters"><input id="fgQ" placeholder="入库单 / 型号 / 来源" value="${esc(uiState.fgQ)}" /><select id="fgStatus"><option value="">全部状态</option>${["待入库", "已完成"].map((x) => `<option ${uiState.fgStatus === x ? "selected" : ""}>${x}</option>`).join("")}</select>
+      <div class="filters"><input id="fgQ" placeholder="入库单 / SKU / 来源" value="${esc(uiState.fgQ)}" /><select id="fgStatus"><option value="">全部状态</option>${["待入库", "已完成"].map((x) => `<option ${uiState.fgStatus === x ? "selected" : ""}>${x}</option>`).join("")}</select>
         <button type="button" class="btn" id="fgSearch">查询</button><button type="button" class="btn secondary" id="fgReset">重置</button></div>
       <div class="toolbar list-actions"><button type="button" class="btn" id="fgNew">新增</button></div>
-      <div class="table-wrap"><table><thead><tr>${["入库单", "型号", "商品类型", "客户标", "数量", "库位", "箱号", "来源", "状态", "操作"].map((h) => `<th>${h}</th>`).join("")}</tr></thead>
+      <div class="table-wrap"><table><thead><tr>${["入库单", "SKU", "商品类型", "客户标", "数量", "库位", "箱号", "来源", "状态", "操作"].map((h) => `<th>${h}</th>`).join("")}</tr></thead>
       <tbody>${rows.join("") || `<tr><td colspan="10">${ui().emptyHtml("没有成品入库单", "贴标完工或手工新增后在此确认入库。")}</td></tr>`}</tbody></table></div>
       ${pager("fg", info)}</div>${pageModals(form || detail)}`);
   }
@@ -164,7 +164,7 @@
     const view = uiState.poView ? s.asns.find((r) => r.id === uiState.poView) : null;
     const form = uiState.poForm ? kit().modal({
       maskId: "appModalMask", size: "wide", kind: "form", title: "新增采购入库",
-      body: `<div class="form-grid">${field("poNo", "采购单号", "PO-261225-01", true)}${field("poSupplier", "供应商", "HL", true)}${select("poWh", "仓库", s.currentWh, s.warehouses.map((w) => ({ value: w.code, label: w.name })), true)}${select("poSku", "型号", "CS-18650-3000", s.products.map((p) => p.sku), true)}${field("poQty", "预报数量", "40", true)}${field("poCartons", "箱数", "2", true)}${field("poEta", "预计到货", "2026-12-26", true)}${dimFields("po", true, uiState.form)}</div>`,
+      body: `<div class="form-grid">${field("poNo", "采购单号", "PO-261225-01", true)}${field("poSupplier", "供应商", "HL", true)}${select("poWh", "仓库", s.currentWh, s.warehouses.map((w) => ({ value: w.code, label: w.name })), true)}${select("poSku", "SKU", "CS-18650-3000", s.products.map((p) => p.sku), true)}${field("poQty", "预报数量", "40", true)}${field("poCartons", "箱数", "2", true)}${field("poEta", "预计到货", "2026-12-26", true)}${dimFields("po", true, uiState.form)}</div>`,
       footer: `<button type="button" class="btn secondary" id="poCancel">取消</button><button type="button" class="btn" id="poSave">保存</button>`
     }) : "";
     const act = uiState.poAct;
@@ -180,7 +180,7 @@
     const detail = view ? kit().modal({
       maskId: "appModalMask", size: "detail", kind: "detail", title: "采购入库详情",
       body: `<div class="modal-section"><h3>单据信息</h3><div class="kv-grid">${kvItem("入库单", esc(view.id))}${kvItem("采购单", esc(view.po))}${kvItem("供应商", esc(view.supplier))}${kvItem("仓库", esc(whName(view.wh)))}${kvItem("商品类型", esc(dimText(view).bizType))}${kvItem("客户标", esc(dimText(view).custCode))}${kvItem("状态", statusTag(view.status))}${kvItem("批次", esc(view.batch))}${kvItem("上架库位", esc(view.putawayCell))}</div></div>
-        <div class="modal-section"><h3>明细</h3>${ui().table(["型号", "商品类型", "客户标", "数量"], (view.lines || []).map((l) => `<tr><td>${esc(l.sku)}</td><td>${esc(dimText(l).bizType)}</td><td>${esc(dimText(l).custCode)}</td><td class="num">${l.qty}</td></tr>`))}</div>
+        <div class="modal-section"><h3>明细</h3>${ui().table(["SKU", "商品类型", "客户标", "数量"], (view.lines || []).map((l) => `<tr><td>${esc(l.sku)}</td><td>${esc(dimText(l).bizType)}</td><td>${esc(dimText(l).custCode)}</td><td class="num">${l.qty}</td></tr>`))}</div>
         <div class="modal-section"><h3>单据内步骤</h3><p class="muted">签收 → IQC → 收货 → 上架。IQC 与上架保留在本单内处理。</p></div>`,
       footer: `<button type="button" class="btn secondary" id="poViewClose">关闭</button>`
     }) : "";
@@ -197,7 +197,7 @@
       <div class="filters"><input id="poQ" placeholder="入库单 / 采购单 / 供应商" value="${esc(uiState.poQ)}" /><select id="poStatus"><option value="">全部状态</option>${["待到货", "待IQC", "待收货", "待上架", "已完成", "已关闭"].map((x) => `<option ${uiState.poStatus === x ? "selected" : ""}>${x}</option>`).join("")}</select>
         <button type="button" class="btn" id="poSearch">查询</button><button type="button" class="btn secondary" id="poReset">重置</button></div>
       <div class="toolbar list-actions"><button type="button" class="btn" id="poNew">新增</button></div>
-      <div class="table-wrap"><table><thead><tr>${["入库单", "采购单", "供应商", "仓库", "型号", "商品类型", "客户标", "数量", "状态", "操作"].map((h) => `<th>${h}</th>`).join("")}</tr></thead>
+      <div class="table-wrap"><table><thead><tr>${["入库单", "采购单", "供应商", "仓库", "SKU", "商品类型", "客户标", "数量", "状态", "操作"].map((h) => `<th>${h}</th>`).join("")}</tr></thead>
       <tbody>${rows.join("") || `<tr><td colspan="10">${ui().emptyHtml("没有采购入库单", "新增采购入库后，按签收、IQC、收货、上架处理。")}</td></tr>`}</tbody></table></div>
       ${pager("po", info)}</div>${pageModals(form || actModal || detail)}`);
   }
@@ -220,7 +220,7 @@
     const rows = info.rows.map((r) => `<tr><td>${esc(r.id)}</td><td>${esc(r.rmaId || "—")}</td><td>${esc(r.customer)}</td><td>${esc(r.sku)}</td><td>${esc(dimText(r).bizType)}</td><td>${esc(dimText(r).custCode)}</td><td class="num">${r.qty}</td><td>${esc(r.reason || "—")}</td><td>${statusTag(r.status)}</td>
       <td>${kit().ops([linkBtn("详情", `data-rtview="${esc(r.id)}"`)].concat(r.status === "待入库" ? [linkBtn("确认入库", `data-rtok="${esc(r.id)}"`)] : []))}</td></tr>`);
     return head("WMS-0507", `<div class="list-card">
-      <div class="filters"><input id="rtQ" placeholder="入库单 / RMA / 客户 / 型号" value="${esc(uiState.rtQ)}" /><select id="rtStatus"><option value="">全部状态</option>${["待入库", "已完成"].map((x) => `<option ${uiState.rtStatus === x ? "selected" : ""}>${x}</option>`).join("")}</select>
+      <div class="filters"><input id="rtQ" placeholder="入库单 / RMA / 客户 / SKU" value="${esc(uiState.rtQ)}" /><select id="rtStatus"><option value="">全部状态</option>${["待入库", "已完成"].map((x) => `<option ${uiState.rtStatus === x ? "selected" : ""}>${x}</option>`).join("")}</select>
         <button type="button" class="btn" id="rtSearch">查询</button><button type="button" class="btn secondary" id="rtReset">重置</button></div>
       <div class="table-wrap"><table><thead><tr>${["入库单号", "RMA 单号", "客户", "SKU", "商品类型", "客户标", "数量", "入库原因", "状态", "操作"].map((h) => `<th>${h}</th>`).join("")}</tr></thead>
       <tbody>${rows.join("") || `<tr><td colspan="10">${ui().emptyHtml("没有退货入库单", "RMA 清点未拆封或检测良品后会生成 RK 入库单。")}</td></tr>`}</tbody></table></div>
@@ -253,7 +253,7 @@
     }) : "";
     const detail = view ? kit().modal({
       maskId: "appModalMask", size: "detail", kind: "detail", title: "销售出库详情",
-      body: `<div class="kv-grid">${kvItem("出库单", esc(view.no))}${kvItem("类型", esc(view.type))}${kvItem("客户/去向", esc(view.customer || view.dest))}${kvItem("仓库", esc(whName(view.wh)))}${kvItem("型号", esc(view.sku))}${kvItem("商品类型", esc(dimText(view).bizType))}${kvItem("客户标", esc(dimText(view).custCode))}${kvItem("数量", String(view.qty))}${kvItem("状态", statusTag(view.step))}${kvItem("复核扫码", esc(view.scanned))}</div>
+      body: `<div class="kv-grid">${kvItem("出库单", esc(view.no))}${kvItem("类型", esc(view.type))}${kvItem("客户/去向", esc(view.customer || view.dest))}${kvItem("仓库", esc(whName(view.wh)))}${kvItem("SKU", esc(view.sku))}${kvItem("商品类型", esc(dimText(view).bizType))}${kvItem("客户标", esc(dimText(view).custCode))}${kvItem("数量", String(view.qty))}${kvItem("状态", statusTag(view.step))}${kvItem("复核扫码", esc(view.scanned))}</div>
         <p class="muted">流程：出库单 → 拣货 → 出库复核 → 出库确认 → 出库交接。</p>`,
       footer: `<button type="button" class="btn secondary" id="soViewClose">关闭</button>`
     }) : "";
@@ -267,11 +267,11 @@
     });
     const soTabs = `<div class="tabs" role="tablist">${[["", "全部"], ["B2B", "B2B出库"], ["B2D", "B2D出库"], ["FBA", "FBA出库"]].map(([k, n]) => `<button type="button" class="tab ${uiState.soType === k ? "active" : ""}" data-sotab="${k}">${n}</button>`).join("")}</div>`;
     return head("WMS-0820", `<p class="note">当前销售订单仍由 PMC 打包发货、ERP 扣减库存。本页作为仓库履约预留入口，示例作业用于验证后续流程。</p><div class="list-card">${soTabs}
-      <div class="filters"><input id="soQ" placeholder="出库单 / 客户 / 型号" value="${esc(uiState.soQ)}" />
+      <div class="filters"><input id="soQ" placeholder="出库单 / 客户 / SKU" value="${esc(uiState.soQ)}" />
         <select id="soType"><option value="">全部类型</option>${["B2B", "B2D", "FBA"].map((x) => `<option ${uiState.soType === x ? "selected" : ""}>${x}</option>`).join("")}</select>
         <select id="soStatus"><option value="">全部状态</option>${["待拣货", "待复核", "待出库确认", "待交接", "已出库"].map((x) => `<option ${uiState.soStatus === x ? "selected" : ""}>${x}</option>`).join("")}</select>
         <button type="button" class="btn" id="soSearch">查询</button><button type="button" class="btn secondary" id="soReset">重置</button></div>
-      <div class="table-wrap"><table><thead><tr>${["出库单", "类型", "客户", "仓库", "目的", "型号", "商品类型", "客户标", "数量", "状态", "操作"].map((h) => `<th>${h}</th>`).join("")}</tr></thead>
+      <div class="table-wrap"><table><thead><tr>${["出库单", "类型", "客户", "仓库", "目的", "SKU", "商品类型", "客户标", "数量", "状态", "操作"].map((h) => `<th>${h}</th>`).join("")}</tr></thead>
       <tbody>${rows.join("") || `<tr><td colspan="11">${ui().emptyHtml("没有销售出库单", "B2B、B2D、FBA 按类型在本页处理。")}</td></tr>`}</tbody></table></div>
       ${pager("so", info)}</div>${pageModals(actModal || detail)}`);
   }
@@ -317,13 +317,13 @@
     uiState.plPage = info.page;
     const form = uiState.plForm ? kit().modal({
       maskId: "appModalMask", size: "form", kind: "form", title: "新增生产领料出库",
-      body: `<div class="form-grid">${select("plKind", "领料类型", "成品领料", ["成品领料", "包材领料"], true)}${select("plSku", "型号", "CS-18650-3000", s.products.map((p) => p.sku))}${select("plCode", "包材", "PB-C18", s.materials.map((m) => m.code))}${field("plQty", "数量", "8", true)}${field("plDest", "去向", "生产领料", true)}${dimFields("pl", false, uiState.form)}</div>`,
+      body: `<div class="form-grid">${select("plKind", "领料类型", "成品领料", ["成品领料", "包材领料"], true)}${select("plSku", "SKU", "CS-18650-3000", s.products.map((p) => p.sku))}${select("plCode", "包材", "PB-C18", s.materials.map((m) => m.code))}${field("plQty", "数量", "8", true)}${field("plDest", "去向", "生产领料", true)}${dimFields("pl", false, uiState.form)}</div>`,
       footer: `<button type="button" class="btn secondary" id="plCancel">取消</button><button type="button" class="btn" id="plSave">保存</button>`
     }) : "";
     const rows = info.rows.map((r) => `<tr><td>${esc(r.id)}</td><td>${esc(r.kind)}</td><td>${esc(r.sku || r.code)}</td><td>${esc(r.kind === "包材领料" ? "—" : dimText(r).bizType)}</td><td>${esc(r.kind === "包材领料" ? "—" : dimText(r).custCode)}</td><td class="num">${r.qty}</td><td>${esc(whName(r.wh))}</td><td>${esc(r.dest)}</td><td>${statusTag(r.status)}</td>
       <td>${kit().ops(r.status === "待出库" ? [linkBtn("确认出库", `data-plok="${esc(r.id)}"`)] : [])}</td></tr>`);
     return head("WMS-0821", `<div class="list-card">${tabs}
-      <div class="filters"><input id="plQ" placeholder="领料单 / 型号 / 包材" value="${esc(uiState.plQ)}" /><select id="plStatus"><option value="">全部状态</option>${["待出库", "已出库"].map((x) => `<option ${uiState.plStatus === x ? "selected" : ""}>${x}</option>`).join("")}</select>
+      <div class="filters"><input id="plQ" placeholder="领料单 / SKU / 包材" value="${esc(uiState.plQ)}" /><select id="plStatus"><option value="">全部状态</option>${["待出库", "已出库"].map((x) => `<option ${uiState.plStatus === x ? "selected" : ""}>${x}</option>`).join("")}</select>
         <button type="button" class="btn" id="plSearch">查询</button><button type="button" class="btn secondary" id="plReset">重置</button></div>
       <div class="toolbar list-actions"><button type="button" class="btn" id="plNew">新增</button></div>
       <div class="table-wrap"><table><thead><tr>${["领料单", "类型", "对象", "商品类型", "客户标", "数量", "仓库", "去向", "状态", "操作"].map((h) => `<th>${h}</th>`).join("")}</tr></thead>
@@ -338,15 +338,15 @@
     uiState.ooPage = info.page;
     const form = uiState.ooForm ? kit().modal({
       maskId: "appModalMask", size: "form", kind: "form", title: "新增其他出库",
-      body: `<div class="form-grid">${select("ooSku", "型号", "CS-AA-LR6", s.products.map((p) => p.sku), true)}${field("ooQty", "数量", "1", true)}${field("ooReason", "原因", "样品出库", true)}${dimFields("oo", false, uiState.form)}</div>`,
+      body: `<div class="form-grid">${select("ooSku", "SKU", "CS-AA-LR6", s.products.map((p) => p.sku), true)}${field("ooQty", "数量", "1", true)}${field("ooReason", "原因", "样品出库", true)}${dimFields("oo", false, uiState.form)}</div>`,
       footer: `<button type="button" class="btn secondary" id="ooCancel">取消</button><button type="button" class="btn" id="ooSave">确认出库</button>`
     }) : "";
     const rows = info.rows.map((r) => `<tr><td>${esc(r.id)}</td><td>${esc(r.sku)}</td><td>${esc(dimText(r).bizType)}</td><td>${esc(dimText(r).custCode)}</td><td class="num">${r.qty}</td><td>${esc(r.reason)}</td><td>${esc(whName(r.wh))}</td><td>${statusTag(r.status)}</td><td>${esc(r.user)}</td><td>${esc(fmt(r.time))}</td></tr>`);
     return head("WMS-0822", `<div class="list-card">
-      <div class="filters"><input id="ooQ" placeholder="出库单 / 型号 / 原因" value="${esc(uiState.ooQ)}" />
+      <div class="filters"><input id="ooQ" placeholder="出库单 / SKU / 原因" value="${esc(uiState.ooQ)}" />
         <button type="button" class="btn" id="ooSearch">查询</button><button type="button" class="btn secondary" id="ooReset">重置</button></div>
       <div class="toolbar list-actions"><button type="button" class="btn" id="ooNew">新增</button></div>
-      <div class="table-wrap"><table><thead><tr>${["出库单", "型号", "商品类型", "客户标", "数量", "原因", "仓库", "状态", "操作人", "时间"].map((h) => `<th>${h}</th>`).join("")}</tr></thead>
+      <div class="table-wrap"><table><thead><tr>${["出库单", "SKU", "商品类型", "客户标", "数量", "原因", "仓库", "状态", "操作人", "时间"].map((h) => `<th>${h}</th>`).join("")}</tr></thead>
       <tbody>${rows.join("") || `<tr><td colspan="10">${ui().emptyHtml("没有其他出库单", "新增后立即出库并扣减可用库存。")}</td></tr>`}</tbody></table></div>
       ${pager("oo", info)}</div>${pageModals(form)}`);
   }
@@ -372,19 +372,19 @@
     const view = uiState.trView ? S().transfers.find((t) => t.id === uiState.trView) : null;
     const form = uiState.trForm ? kit().modal({
       maskId: "appModalMask", size: "wide", kind: "form", title: "新增调拨单",
-      body: `<div class="form-grid">${select("trTo", "目的仓", "WH001", S().warehouses.filter((w) => w.code !== "WH755").map((w) => ({ value: w.code, label: w.name })), true)}${select("trSku", "型号", "CS-18650-3000", S().products.map((p) => p.sku), true)}${field("trQty", "数量", "12", true)}${dimFields("tr", false, uiState.form)}</div>`,
+      body: `<div class="form-grid">${select("trTo", "目的仓", "WH001", S().warehouses.filter((w) => w.code !== "WH755").map((w) => ({ value: w.code, label: w.name })), true)}${select("trSku", "SKU", "CS-18650-3000", S().products.map((p) => p.sku), true)}${field("trQty", "数量", "12", true)}${dimFields("tr", false, uiState.form)}</div>`,
       footer: `<button type="button" class="btn secondary" id="trCancel">取消</button><button type="button" class="btn" id="trSave">保存</button>`
     }) : "";
     const detail = view ? kit().modal({
       maskId: "appModalMask", size: "detail", kind: "detail", title: "调拨单详情",
-      body: `<div class="kv-grid">${kvItem("调拨单", esc(view.id))}${kvItem("调出仓", esc(whName(view.from)))}${kvItem("调入仓", esc(whName(view.to)))}${kvItem("型号", esc(view.sku))}${kvItem("商品类型", esc(dimText(view).bizType))}${kvItem("客户标", esc(dimText(view).custCode))}${kvItem("计划数量", String(view.qty))}${kvItem("签收数量", view.received == null ? "—" : String(view.received))}${kvItem("状态", statusTag(view.status))}${kvItem("节点", esc(view.node))}</div>`,
+      body: `<div class="kv-grid">${kvItem("调拨单", esc(view.id))}${kvItem("调出仓", esc(whName(view.from)))}${kvItem("调入仓", esc(whName(view.to)))}${kvItem("SKU", esc(view.sku))}${kvItem("商品类型", esc(dimText(view).bizType))}${kvItem("客户标", esc(dimText(view).custCode))}${kvItem("计划数量", String(view.qty))}${kvItem("签收数量", view.received == null ? "—" : String(view.received))}${kvItem("状态", statusTag(view.status))}${kvItem("节点", esc(view.node))}</div>`,
       footer: `<button type="button" class="btn secondary" id="trViewClose">关闭</button>`
     }) : "";
     return head("WMS-0901", `<div class="list-card">
-      <div class="filters"><input id="trQ" placeholder="调拨单 / 型号" value="${esc(uiState.trQ)}" /><select id="trStatus"><option value="">全部状态</option>${["待出库", "在途", "待签收", "已完成"].map((x) => `<option ${uiState.trStatus === x ? "selected" : ""}>${x}</option>`).join("")}</select>
+      <div class="filters"><input id="trQ" placeholder="调拨单 / SKU" value="${esc(uiState.trQ)}" /><select id="trStatus"><option value="">全部状态</option>${["待出库", "在途", "待签收", "已完成"].map((x) => `<option ${uiState.trStatus === x ? "selected" : ""}>${x}</option>`).join("")}</select>
         <button type="button" class="btn" id="trSearch">查询</button><button type="button" class="btn secondary" id="trReset">重置</button></div>
       <div class="toolbar list-actions"><button type="button" class="btn" id="trNew">新增</button></div>
-      <div class="table-wrap"><table><thead><tr>${["调拨单", "调出仓", "调入仓", "型号", "商品类型", "客户标", "数量", "状态", "节点", "箱号", "操作"].map((h) => `<th>${h}</th>`).join("")}</tr></thead>
+      <div class="table-wrap"><table><thead><tr>${["调拨单", "调出仓", "调入仓", "SKU", "商品类型", "客户标", "数量", "状态", "节点", "箱号", "操作"].map((h) => `<th>${h}</th>`).join("")}</tr></thead>
       <tbody>${pack.rows.join("") || `<tr><td colspan="11">${ui().emptyHtml("没有调拨单", "从深圳1仓创建调往海外仓的调拨计划。")}</td></tr>`}</tbody></table></div>
       ${pager("tr", pack.info)}</div>${pageModals(form || detail)}`);
   }
@@ -393,9 +393,9 @@
     const list = transferDocs(["待出库"]);
     const pack = transferTable(list, (t) => [linkBtn("调拨出库", `data-trout="${esc(t.id)}"`)]);
     return head("WMS-0902", `<div class="list-card">
-      <div class="filters"><input id="trQ" placeholder="调拨单 / 型号" value="${esc(uiState.trQ)}" />
+      <div class="filters"><input id="trQ" placeholder="调拨单 / SKU" value="${esc(uiState.trQ)}" />
         <button type="button" class="btn" id="trSearch">查询</button><button type="button" class="btn secondary" id="trReset">重置</button></div>
-      <div class="table-wrap"><table><thead><tr>${["调拨单", "调出仓", "调入仓", "型号", "商品类型", "客户标", "数量", "状态", "节点", "箱号", "操作"].map((h) => `<th>${h}</th>`).join("")}</tr></thead>
+      <div class="table-wrap"><table><thead><tr>${["调拨单", "调出仓", "调入仓", "SKU", "商品类型", "客户标", "数量", "状态", "节点", "箱号", "操作"].map((h) => `<th>${h}</th>`).join("")}</tr></thead>
       <tbody>${pack.rows.join("") || `<tr><td colspan="11">${ui().emptyHtml("没有待出库调拨单", "调拨单审批后在此出库，库存转入目的仓在途。")}</td></tr>`}</tbody></table></div>
       ${pager("tr", pack.info)}</div>`);
   }
@@ -410,9 +410,9 @@
       footer: `<button type="button" class="btn secondary" id="trViewClose">关闭</button>`
     }) : "";
     return head("WMS-0903", `<div class="list-card">
-      <div class="filters"><input id="trQ" placeholder="调拨单 / 型号" value="${esc(uiState.trQ)}" />
+      <div class="filters"><input id="trQ" placeholder="调拨单 / SKU" value="${esc(uiState.trQ)}" />
         <button type="button" class="btn" id="trSearch">查询</button><button type="button" class="btn secondary" id="trReset">重置</button></div>
-      <div class="table-wrap"><table><thead><tr>${["调拨单", "调出仓", "调入仓", "型号", "商品类型", "客户标", "数量", "状态", "节点", "箱号", "操作"].map((h) => `<th>${h}</th>`).join("")}</tr></thead>
+      <div class="table-wrap"><table><thead><tr>${["调拨单", "调出仓", "调入仓", "SKU", "商品类型", "客户标", "数量", "状态", "节点", "箱号", "操作"].map((h) => `<th>${h}</th>`).join("")}</tr></thead>
       <tbody>${pack.rows.join("") || `<tr><td colspan="11">${ui().emptyHtml("没有在途调拨单", "调拨出库后在此跟踪到仓。")}</td></tr>`}</tbody></table></div>
       ${pager("tr", pack.info)}</div>${pageModals(detail)}`);
   }
@@ -438,9 +438,9 @@
       footer: `<button type="button" class="btn secondary" id="trViewClose">关闭</button>`
     }) : "";
     return head("WMS-0904", `<div class="list-card">
-      <div class="filters"><input id="trQ" placeholder="调拨单 / 型号" value="${esc(uiState.trQ)}" />
+      <div class="filters"><input id="trQ" placeholder="调拨单 / SKU" value="${esc(uiState.trQ)}" />
         <button type="button" class="btn" id="trSearch">查询</button><button type="button" class="btn secondary" id="trReset">重置</button></div>
-      <div class="table-wrap"><table><thead><tr>${["调拨单", "调出仓", "调入仓", "型号", "商品类型", "客户标", "数量", "状态", "节点", "箱号", "操作"].map((h) => `<th>${h}</th>`).join("")}</tr></thead>
+      <div class="table-wrap"><table><thead><tr>${["调拨单", "调出仓", "调入仓", "SKU", "商品类型", "客户标", "数量", "状态", "节点", "箱号", "操作"].map((h) => `<th>${h}</th>`).join("")}</tr></thead>
       <tbody>${pack.rows.join("") || `<tr><td colspan="11">${ui().emptyHtml("没有待入库调拨单", "到仓后按箱签收，差异在本页对账。")}</td></tr>`}</tbody></table></div>
       ${pager("tr", pack.info)}
       <div class="block-gap"><h2>差异对账</h2>${ui().table(["调拨单", "计划", "签收", "差异", "状态"], (S().transferDiffs || []).map((d) => `<tr><td>${esc(d.id)}</td><td class="num">${d.plan}</td><td class="num">${d.received}</td><td class="num">${d.diff}</td><td>${esc(d.status)}</td></tr>`))}</div>
@@ -458,15 +458,15 @@
     const view = uiState.ngView ? S().defects.find((d) => d.id === uiState.ngView) : null;
     const detail = view ? kit().modal({
       maskId: "appModalMask", size: "detail", kind: "detail", title: "不良品详情",
-      body: `<div class="kv-grid">${kvItem("单号", esc(view.id))}${kvItem("型号", esc(view.sku))}${kvItem("商品类型", esc(dimText(view).bizType))}${kvItem("客户标", esc(dimText(view).custCode))}${kvItem("批次", esc(view.batch))}${kvItem("数量", String(view.qty))}${kvItem("类型", esc(view.type))}${kvItem("状态", statusTag(view.status))}</div>`,
+      body: `<div class="kv-grid">${kvItem("单号", esc(view.id))}${kvItem("SKU", esc(view.sku))}${kvItem("商品类型", esc(dimText(view).bizType))}${kvItem("客户标", esc(dimText(view).custCode))}${kvItem("批次", esc(view.batch))}${kvItem("数量", String(view.qty))}${kvItem("类型", esc(view.type))}${kvItem("状态", statusTag(view.status))}</div>`,
       footer: `<button type="button" class="btn secondary" id="ngViewClose">关闭</button>`
     }) : "";
     const rows = info.rows.map((r) => `<tr><td>${esc(r.id)}</td><td>${esc(r.sku)}</td><td>${esc(dimText(r).bizType)}</td><td>${esc(dimText(r).custCode)}</td><td>${esc(r.batch)}</td><td class="num">${r.qty}</td><td>${esc(r.type)}</td><td>${statusTag(r.status)}</td>
       <td>${kit().ops([linkBtn("详情", `data-ngview="${esc(r.id)}"`)].concat(r.status === "待处理" ? [linkBtn("退供应商", `data-ngrtv="${esc(r.id)}"`), linkBtn("报废", `data-ngscrap="${esc(r.id)}"`, true)] : []))}</td></tr>`);
     return head("WMS-1003", `<div class="list-card">
-      <div class="filters"><input id="ngQ" placeholder="单号 / 型号 / 批次" value="${esc(uiState.ngQ)}" /><select id="ngStatus"><option value="">全部状态</option>${["待处理", "退供应商", "报废"].map((x) => `<option ${uiState.ngStatus === x ? "selected" : ""}>${x}</option>`).join("")}</select>
+      <div class="filters"><input id="ngQ" placeholder="单号 / SKU / 批次" value="${esc(uiState.ngQ)}" /><select id="ngStatus"><option value="">全部状态</option>${["待处理", "退供应商", "报废"].map((x) => `<option ${uiState.ngStatus === x ? "selected" : ""}>${x}</option>`).join("")}</select>
         <button type="button" class="btn" id="ngSearch">查询</button><button type="button" class="btn secondary" id="ngReset">重置</button></div>
-      <div class="table-wrap"><table><thead><tr>${["单号", "型号", "商品类型", "客户标", "批次", "数量", "类型", "状态", "操作"].map((h) => `<th>${h}</th>`).join("")}</tr></thead>
+      <div class="table-wrap"><table><thead><tr>${["单号", "SKU", "商品类型", "客户标", "批次", "数量", "类型", "状态", "操作"].map((h) => `<th>${h}</th>`).join("")}</tr></thead>
       <tbody>${rows.join("") || `<tr><td colspan="9">${ui().emptyHtml("没有不良品记录", "IQC 或退货判定不良后会出现在这里。")}</td></tr>`}</tbody></table></div>
       ${pager("ng", info)}</div>${pageModals(detail)}`);
   }
@@ -482,9 +482,9 @@
     const rows = info.rows.map((r) => `<tr><td>${esc(r.id)}</td><td>${esc(r.sku)}</td><td>${esc(dimText(r).bizType)}</td><td>${esc(dimText(r).custCode)}</td><td class="num">${r.qty}</td><td>${statusTag(r.status)}</td>
       <td>${kit().ops(r.status === "待出库" ? [linkBtn("退货出库", `data-vrok="${esc(r.id)}"`)] : [])}</td></tr>`);
     return head("WMS-1004", `<div class="list-card">
-      <div class="filters"><input id="vrQ" placeholder="退货单 / 型号" value="${esc(uiState.vrQ)}" /><select id="vrStatus"><option value="">全部状态</option>${["待出库", "已出库"].map((x) => `<option ${uiState.vrStatus === x ? "selected" : ""}>${x}</option>`).join("")}</select>
+      <div class="filters"><input id="vrQ" placeholder="退货单 / SKU" value="${esc(uiState.vrQ)}" /><select id="vrStatus"><option value="">全部状态</option>${["待出库", "已出库"].map((x) => `<option ${uiState.vrStatus === x ? "selected" : ""}>${x}</option>`).join("")}</select>
         <button type="button" class="btn" id="vrSearch">查询</button><button type="button" class="btn secondary" id="vrReset">重置</button></div>
-      <div class="table-wrap"><table><thead><tr>${["退货单", "型号", "商品类型", "客户标", "数量", "状态", "操作"].map((h) => `<th>${h}</th>`).join("")}</tr></thead>
+      <div class="table-wrap"><table><thead><tr>${["退货单", "SKU", "商品类型", "客户标", "数量", "状态", "操作"].map((h) => `<th>${h}</th>`).join("")}</tr></thead>
       <tbody>${rows.join("") || `<tr><td colspan="7">${ui().emptyHtml("还没有供应商退货单", "先在不良品管理里选择退供应商。")}</td></tr>`}</tbody></table></div>
       ${pager("vr", info)}</div>`);
   }
@@ -497,11 +497,11 @@
     }
     if (id === "WMS-1302") {
       const rows = (s.asns || []).map((a) => `<tr><td>${esc(a.id)}</td><td>${esc(a.po)}</td><td>${esc(whName(a.wh))}</td><td>${esc((a.lines[0] || {}).sku)}</td><td>${esc(dimText(a).bizType)}</td><td>${esc(dimText(a).custCode)}</td><td class="num">${(a.lines[0] || {}).qty}</td><td>${statusTag(a.status)}</td></tr>`);
-      return head(id, `<div class="list-card"><div class="table-wrap"><table><thead><tr>${["入库单", "采购单", "仓库", "型号", "商品类型", "客户标", "数量", "状态"].map((h) => `<th>${h}</th>`).join("")}</tr></thead><tbody>${rows.join("")}</tbody></table></div></div>`);
+      return head(id, `<div class="list-card"><div class="table-wrap"><table><thead><tr>${["入库单", "采购单", "仓库", "SKU", "商品类型", "客户标", "数量", "状态"].map((h) => `<th>${h}</th>`).join("")}</tr></thead><tbody>${rows.join("")}</tbody></table></div></div>`);
     }
     if (id === "WMS-1303") {
       const rows = salesList().map((r) => `<tr><td>${esc(r.no)}</td><td>${esc(r.type)}</td><td>${esc(whName(r.wh))}</td><td>${esc(r.sku)}</td><td>${esc(dimText(r).bizType)}</td><td>${esc(dimText(r).custCode)}</td><td class="num">${r.qty}</td><td>${statusTag(r.step)}</td></tr>`);
-      return head(id, `<div class="list-card"><div class="table-wrap"><table><thead><tr>${["出库单", "类型", "仓库", "型号", "商品类型", "客户标", "数量", "状态"].map((h) => `<th>${h}</th>`).join("")}</tr></thead><tbody>${rows.join("")}</tbody></table></div></div>`);
+      return head(id, `<div class="list-card"><div class="table-wrap"><table><thead><tr>${["出库单", "类型", "仓库", "SKU", "商品类型", "客户标", "数量", "状态"].map((h) => `<th>${h}</th>`).join("")}</tr></thead><tbody>${rows.join("")}</tbody></table></div></div>`);
     }
     if (id === "WMS-1304") {
       const rows = (s.ledger || []).slice(0, 40).map((r) => `<tr><td>${esc(fmt(r.time))}</td><td>${esc(r.docType)}</td><td>${esc(r.docNo)}</td><td>${esc(r.sku)}</td><td>${esc(r.bizType || "标准品")}</td><td>${esc(r.custCode || "CS")}</td><td class="num">${r.qty}</td><td>${esc(r.user)}</td></tr>`);

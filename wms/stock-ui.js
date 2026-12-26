@@ -210,7 +210,7 @@
     return head("WMS-0601", `${tabs}
       <div class="list-card block-gap">
         <div class="filters">
-          <input id="qSku" placeholder="SKU 型号" value="${esc(uiState.qSku)}" />
+          <input id="qSku" placeholder="SKU" value="${esc(uiState.qSku)}" />
           <select id="qBiz"><option value="">全部商品类型</option>${["标准品", "OEM"].map((x) => `<option ${uiState.qBiz === x ? "selected" : ""}>${x}</option>`).join("")}</select>
           <select id="qLabel"><option value="">全部客户标</option>${labels.map((l) => `<option ${uiState.qLabel === l ? "selected" : ""}>${esc(l)}</option>`).join("")}</select>
           <select id="qZone"><option value="">全部库区</option>${zones.map((z) => `<option value="${z.code}" ${uiState.qZone === z.code ? "selected" : ""}>${esc(z.name)}</option>`).join("")}</select>

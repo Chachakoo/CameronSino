@@ -1,7 +1,7 @@
 (function () {
   const uiState = {
     cuQ: "", cuStatus: "", cuPage: 1, cuView: "",
-    mkQ: "", mkCust: "", mkStatus: "", mkPage: 1, mkView: "",
+    mkQ: "", mkCust: "", mkStatus: "", mkPage: 1, mkView: "", importText: "",
     pdQ: "", pdPage: 1, pdView: "",
     form: null, errors: {}, confirm: null, discardOpen: false, formSnap: "", formStash: null, modalScroll: 0
   };
@@ -29,8 +29,25 @@
   function field(id, label, value, req, extra) {
     return kit().field(id, label, value, req, extra, uiState.errors);
   }
-  function select(id, label, value, options, req) {
-    return kit().select(id, label, value, options, req);
+  function select(id, label, value, options, req, extra) {
+    return kit().select(id, label, value, options, req, extra);
+  }
+  function download(name, rows) {
+    const csv = "\uFEFF" + rows.map((r) => r.map((c) => `"${String(c ?? "").replace(/"/g, '""')}"`).join(",")).join("\n");
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
+    a.download = name;
+    a.click();
+  }
+  function importModal(kind, title, hint) {
+    if (!(uiState.form && uiState.form.kind === kind)) return "";
+    return kit().modal({
+      maskId: "appModalMask", size: "import", kind: "import", title,
+      body: `<div class="modal-section"><h3>下载导入模板</h3><p class="muted">${hint}</p><button class="btn secondary" type="button" id="otTpl">下载模板</button></div>
+        <div class="modal-section"><h3>文件上传</h3><input id="otFile" type="file" accept=".csv,.txt" /><textarea id="otImportText" class="full" rows="5">${esc(uiState.importText || "")}</textarea></div>
+        <div class="modal-section"><h3>导入规则</h3><ul class="muted"><li>导入数据需要经过校验。</li><li>编码重复或必填缺失的行会提示失败原因。</li></ul></div>`,
+      footer: `<button type="button" class="btn secondary" id="otCancel">取消</button><button type="button" class="btn" id="otImportGo">确认导入</button>`
+    });
   }
   function kvItem(label, value) {
     return `<div><span>${esc(label)}</span><b>${value == null || value === "" ? "—" : value}</b></div>`;
@@ -85,7 +102,7 @@
     const editing = uiState.form && uiState.form.kind === "cu" ? uiState.form : null;
     const view = uiState.cuView ? s.customers.find((c) => c.code === uiState.cuView) : null;
     const form = editing ? kit().modal({
-      maskId: "appModalMask", size: "form", kind: "form", title: editing.isNew ? "新增客户" : "编辑客户",
+      maskId: "appModalMask", size: "compact", kind: "form", title: editing.isNew ? "新增客户" : "编辑客户",
       body: `<div class="form-grid">${field("cuCode", "客户编号", editing.data.code, true, editing.isNew ? "" : "disabled")}${field("cuName", "客户名称", editing.data.name, true)}${kit().switchField("cuStatus", enabledOn(editing.data.status || "启用"))}${field("cuRemark", "备注", editing.data.remark)}</div>`,
       footer: `<button type="button" class="btn secondary" id="otCancel">取消</button><button type="button" class="btn" id="cuSave">保存</button>`
     }) : "";
@@ -103,10 +120,10 @@
       <div class="filters"><input id="cuQ" placeholder="客户编号、名称" value="${esc(uiState.cuQ)}" />
         <select id="cuStatusQ"><option value="">状态</option>${["启用", "停用"].map((t) => `<option ${uiState.cuStatus === t ? "selected" : ""}>${t}</option>`).join("")}</select>
         <button type="button" class="btn" id="cuFilter">查询</button><button type="button" class="btn secondary" id="cuReset">重置</button></div>
-      <div class="toolbar list-actions"><button type="button" class="btn" id="cuNew">新增</button></div>
+      <div class="toolbar list-actions"><button type="button" class="btn secondary" id="cuExport">导出</button><button type="button" class="btn secondary" id="cuImport">导入</button><button type="button" class="btn" id="cuNew">新增</button></div>
       <div class="table-wrap"><table><thead><tr>${["客户编号", "客户名称", "状态", "备注", "标识数", "操作"].map((h) => `<th>${h}</th>`).join("")}</tr></thead>
       <tbody>${rows.join("") || `<tr><td colspan="6">${ui().emptyHtml("没有客户", "调整筛选条件或新增客户。")}</td></tr>`}</tbody></table></div>
-      ${pager("cu", info)}</div>${pageModals(form || detail)}`);
+      ${pager("cu", info)}</div>${pageModals(form || importModal("cuImport", "导入客户", "客户导入模板，CSV 格式。列：客户编号、客户名称、状态、备注。") || detail)}`);
   }
 
   function markPage() {
@@ -125,7 +142,7 @@
     const custOpts = (s.customers || []).map((c) => ({ value: c.code, label: c.code + " / " + c.name }));
     const form = editing ? kit().modal({
       maskId: "appModalMask", size: "form", kind: "form", title: editing.isNew ? "新增客户标识" : "编辑客户标识",
-      body: `<div class="form-grid">${field("mkCode", "客户标识编码", editing.data.code, true, editing.isNew ? "" : "disabled")}${select("mkCustCode", "客户", editing.data.customerCode, custOpts, true)}${field("mkName", "客户标识名称", editing.data.name, true)}${kit().switchField("mkStatus", enabledOn(editing.data.status || "启用"))}${field("mkRemark", "备注", editing.data.remark)}</div>`,
+      body: `<div class="form-grid">${field("mkCode", "客户标识编码", editing.data.code, true, editing.isNew ? "" : "disabled")}${field("mkName", "客户标识名称", editing.data.name, true, "span-2")}${select("mkCustCode", "客户", editing.data.customerCode, custOpts, true, "span-2")}${kit().switchField("mkStatus", enabledOn(editing.data.status || "启用"))}${field("mkRemark", "备注", editing.data.remark)}</div>`,
       footer: `<button type="button" class="btn secondary" id="otCancel">取消</button><button type="button" class="btn" id="mkSave">保存</button>`
     }) : "";
     const detail = view ? kit().modal({
@@ -142,10 +159,10 @@
         <select id="mkCustQ"><option value="">全部客户</option>${custOpts.map((c) => `<option value="${esc(c.value)}" ${uiState.mkCust === c.value ? "selected" : ""}>${esc(c.label)}</option>`).join("")}</select>
         <select id="mkStatusQ"><option value="">状态</option>${["启用", "停用"].map((t) => `<option ${uiState.mkStatus === t ? "selected" : ""}>${t}</option>`).join("")}</select>
         <button type="button" class="btn" id="mkFilter">查询</button><button type="button" class="btn secondary" id="mkReset">重置</button></div>
-      <div class="toolbar list-actions"><button type="button" class="btn" id="mkNew">新增</button></div>
+      <div class="toolbar list-actions"><button type="button" class="btn secondary" id="mkExport">导出</button><button type="button" class="btn secondary" id="mkImport">导入</button><button type="button" class="btn" id="mkNew">新增</button></div>
       <div class="table-wrap"><table><thead><tr>${["客户标识编码", "客户编号", "客户名称", "客户标识名称", "状态", "备注", "操作"].map((h) => `<th>${h}</th>`).join("")}</tr></thead>
       <tbody>${rows.join("") || `<tr><td colspan="7">${ui().emptyHtml("没有客户标识", "一个客户可以维护多个客户标识。")}</td></tr>`}</tbody></table></div>
-      ${pager("mk", info)}</div>${pageModals(form || detail)}`);
+      ${pager("mk", info)}</div>${pageModals(form || importModal("mkImport", "导入客户标识", "客户标识导入模板，CSV 格式。列：客户标识编码、客户编号、客户标识名称、状态、备注。") || detail)}`);
   }
 
   function productPage() {
@@ -178,7 +195,7 @@
   }
 
   function bind(ctx) {
-    if (!/^#\/f\/WMS-16/.test(location.hash || "")) return;
+    if (!/^#\/f\/WMS-160[12]$/.test(location.hash || "")) return;
     const rerender = () => ctx.render();
     const click = (id, fn) => { const el = document.getElementById(id); if (el) el.onclick = fn; };
     document.querySelectorAll("[data-opage]").forEach((btn) => {
@@ -194,6 +211,8 @@
     click("cuFilter", () => { uiState.cuQ = val("cuQ"); uiState.cuStatus = val("cuStatusQ"); uiState.cuPage = 1; rerender(); });
     click("cuReset", () => { uiState.cuQ = uiState.cuStatus = ""; uiState.cuPage = 1; rerender(); });
     click("cuNew", () => { rememberScroll(); closeForms(); uiState.form = { kind: "cu", isNew: true, data: { code: "", name: "", status: "启用", remark: "" } }; rerender(); });
+    click("cuExport", () => download("客户资料.csv", [["客户编号", "客户名称", "状态", "备注"]].concat((state().customers || []).map((c) => [c.code, c.name, c.status, c.remark || ""]))));
+    click("cuImport", () => { rememberScroll(); closeForms(); uiState.importText = ""; uiState.form = { kind: "cuImport" }; rerender(); });
     document.querySelectorAll("[data-cuview]").forEach((btn) => { btn.onclick = () => { rememberScroll(); closeForms(); uiState.cuView = btn.dataset.cuview; rerender(); }; });
     document.querySelectorAll("[data-cuedit]").forEach((btn) => { btn.onclick = () => { rememberScroll(); closeForms(); uiState.form = { kind: "cu", isNew: false, data: Object.assign({}, state().customers.find((c) => c.code === btn.dataset.cuedit)) }; rerender(); }; });
     click("cuSave", () => ctx.run(() => {
@@ -213,6 +232,46 @@
     click("mkFilter", () => { uiState.mkQ = val("mkQ"); uiState.mkCust = val("mkCustQ"); uiState.mkStatus = val("mkStatusQ"); uiState.mkPage = 1; rerender(); });
     click("mkReset", () => { uiState.mkQ = uiState.mkCust = uiState.mkStatus = ""; uiState.mkPage = 1; rerender(); });
     click("mkNew", () => { rememberScroll(); closeForms(); uiState.form = { kind: "mk", isNew: true, data: { code: "", customerCode: (state().customers[0] || {}).code || "", name: "", status: "启用", remark: "" } }; rerender(); });
+    click("mkExport", () => download("客户标识.csv", [["客户标识编码", "客户编号", "客户名称", "客户标识名称", "状态", "备注"]].concat((state().customerMarks || []).map((m) => [m.code, m.customerCode, m.customerName, m.name, m.status, m.remark || ""]))));
+    click("mkImport", () => { rememberScroll(); closeForms(); uiState.importText = ""; uiState.form = { kind: "mkImport" }; rerender(); });
+    click("otTpl", () => {
+      if (uiState.form && uiState.form.kind === "mkImport") download("客户标识导入模板.csv", [["客户标识编码", "客户编号", "客户标识名称", "状态", "备注"], ["MK-NEW", (state().customers[0] || {}).code || "CU001", "示例标识", "启用", ""]]);
+      else download("客户导入模板.csv", [["客户编号", "客户名称", "状态", "备注"], ["CU-NEW", "示例客户", "启用", ""]]);
+    });
+    const otFile = document.getElementById("otFile");
+    if (otFile) otFile.onchange = () => {
+      const file = otFile.files && otFile.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => { uiState.importText = String(reader.result || ""); rerender(); };
+      reader.readAsText(file);
+    };
+    click("otImportGo", () => ctx.run(() => {
+      const kind = uiState.form && uiState.form.kind;
+      const lines = (val("otImportText") || uiState.importText || "").split(/\r?\n/).filter(Boolean);
+      if (lines.length < 2) throw new Error("导入文件没有数据行");
+      const s = state();
+      let ok = 0; const fails = [];
+      lines.slice(1).forEach((line, i) => {
+        const c = line.split(/,|\t/).map((x) => x.replace(/^"|"$/g, "").trim());
+        try {
+          if (kind === "cuImport") {
+            if (!c[0] || !c[1]) throw new Error("客户编号和名称必填");
+            if (s.customers.some((x) => x.code === c[0])) throw new Error("客户编号已存在");
+            s.customers.unshift({ code: c[0], name: c[1], status: c[2] === "停用" ? "停用" : "启用", remark: c[3] || "" });
+          } else {
+            const cust = s.customers.find((x) => x.code === c[1]);
+            if (!c[0] || !c[2]) throw new Error("标识编码和名称必填");
+            if (!cust) throw new Error("客户编号不存在");
+            if (s.customerMarks.some((x) => x.code === c[0])) throw new Error("客户标识编码已存在");
+            s.customerMarks.unshift({ code: c[0], customerCode: cust.code, customerName: cust.name, name: c[2], status: c[3] === "停用" ? "停用" : "启用", remark: c[4] || "" });
+          }
+          ok += 1;
+        } catch (err) { fails.push("第" + (i + 2) + "行 " + err.message); }
+      });
+      if (fails.length) throw new Error("成功 " + ok + "，失败 " + fails.length + "：" + fails.join("；"));
+      closeForms();
+    }, "导入完成"));
     document.querySelectorAll("[data-mkview]").forEach((btn) => { btn.onclick = () => { rememberScroll(); closeForms(); uiState.mkView = btn.dataset.mkview; rerender(); }; });
     document.querySelectorAll("[data-mkedit]").forEach((btn) => { btn.onclick = () => { rememberScroll(); closeForms(); uiState.form = { kind: "mk", isNew: false, data: Object.assign({}, state().customerMarks.find((m) => m.code === btn.dataset.mkedit)) }; rerender(); }; });
     click("mkSave", () => ctx.run(() => {
@@ -292,7 +351,7 @@
       window.WMS_OTHER_MODAL_ESC = true;
       document.addEventListener("keydown", (ev) => {
         if (ev.key !== "Escape") return;
-        if (!/^#\/f\/WMS-16/.test(location.hash || "")) return;
+        if (!/^#\/f\/WMS-160[12]$/.test(location.hash || "")) return;
         if (!document.querySelector(".modal-mask")) return;
         if (uiState.discardOpen || uiState.confirm) {
           uiState.discardOpen = false;

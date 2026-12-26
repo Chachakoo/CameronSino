@@ -163,26 +163,6 @@
       ${pager(info)}</div>`);
   }
 
-  function packAnalysisPage() {
-    const s = S();
-    const covered = s.products.filter((p) => p.scheme).length;
-    const pending = (s.schemes || []).filter((x) => x.status === "待审核" || x.status === "草稿").length;
-    const q = qOf("WMS-2707").toLowerCase();
-    const list = s.products.filter((p) => !q || (p.sku + p.name).toLowerCase().includes(q));
-    const info = pageSlice(list, pageOf("WMS-2707"));
-    uiState.page["WMS-2707"] = info.page;
-    const rows = info.rows.map((p) => {
-      const sch = (s.schemes || []).find((x) => x.id === p.scheme) || (s.schemes || []).find((x) => x.sku === p.sku && x.status === "已生效");
-      return `<tr><td>${esc(p.sku)}</td><td>${esc(p.name)}</td><td>${esc(p.scheme || "未配置")}</td><td>${esc(sch ? sch.l1 : "—")}</td><td>${esc(sch ? sch.l2 : "—")}</td><td>${esc(sch ? sch.l3 : "—")}</td><td>${statusTag(p.scheme ? "已配置" : "未配置")}</td></tr>`;
-    });
-    return ui().layout(titleOf("WMS-2707"), "查看 SKU 与三级包装方案的覆盖情况。", `
-      <div class="grid kpis"><div class="kpi"><div class="k">已配置方案</div><div class="v">${covered}/${s.products.length}</div></div><div class="kpi"><div class="k">待完善方案</div><div class="v">${pending}</div></div><div class="kpi"><div class="k">包材种类</div><div class="v">${(s.materials || []).length}</div></div></div>
-      <div class="list-card block-gap"><div class="filters"><input id="archQ" placeholder="SKU / 名称" value="${esc(qOf("WMS-2707"))}" />
-        <button type="button" class="btn" id="archSearch">查询</button><button type="button" class="btn secondary" id="archReset">重置</button></div>
-        <div class="table-wrap"><table><thead><tr>${["SKU", "名称", "默认方案", "产品包装", "外包装", "运输箱", "状态"].map((h) => `<th>${h}</th>`).join("")}</tr></thead>
-        <tbody>${rows.join("")}</tbody></table></div>${pager(info)}</div>`);
-  }
-
   function ifaceHubPage() {
     const s = S();
     const systems = [
@@ -203,58 +183,6 @@
   }
 
   const DEFS = {
-    "WMS-0308": {
-      hint: "维护产品条码及编码规则示例。",
-      placeholder: "SKU / 条码",
-      cols: ["SKU", "产品名称", "产品条码", "规则", "状态"],
-      search: (r) => r.sku + r.name + r.barcode,
-      key: (r) => r.sku,
-      cells: (r) => [r.sku, r.name, r.barcode, r.rule, r.status],
-      statusCol: 4,
-      rows: (s) => s.products.map((p) => ({ sku: p.sku, name: p.name, barcode: "CS-" + p.sku, rule: "产品条码", status: "启用" }))
-    },
-    "WMS-2101": {
-      hint: "包材分类来自现有包材档案，后续可独立维护。",
-      placeholder: "分类名称",
-      cols: ["分类编码", "分类名称", "包材数量", "状态"],
-      search: (r) => r.code + r.name,
-      key: (r) => r.code,
-      cells: (r) => [r.code, r.name, r.count, r.status],
-      num: { 2: true },
-      statusCol: 3,
-      rows: (s) => (s.matCategories || []).map((name, i) => ({ code: "MC" + String(i + 1).padStart(2, "0"), name, count: (s.materials || []).filter((m) => m.category === name).length, status: "启用" }))
-    },
-    "WMS-2103": {
-      hint: "产品特殊仓储属性框架，后续补充温控、易碎、禁混放等规则。",
-      placeholder: "SKU / 名称",
-      cols: ["SKU", "名称", "DPP", "DG", "默认仓属性", "状态"],
-      search: (r) => r.sku + r.name,
-      key: (r) => r.sku,
-      cells: (r) => [r.sku, r.name, r.dpp, r.dg, r.attr, r.status],
-      statusCol: 5,
-      rows: (s) => s.products.map((p) => {
-        const dg = (s.dg || []).find((d) => d.sku === p.sku);
-        return { sku: p.sku, name: p.name, dpp: p.dpp ? "需要" : "不需要", dg: dg && dg.un ? dg.un : "常规", attr: p.dpp ? "出库需校验" : "常规存储", status: "启用" };
-      })
-    },
-    "WMS-2104": {
-      hint: "拣货车及相关作业设备框架。",
-      placeholder: "设备编码 / 类型",
-      extras: (s) => [...new Set((s.warehouses || []).map((w) => w.code))],
-      extraLabel: "全部仓库",
-      extraVal: (r) => r.wh,
-      cols: ["设备编码", "类型", "规格", "仓库", "状态"],
-      search: (r) => r.code + r.kind + r.spec,
-      key: (r) => r.code,
-      cells: (r) => [r.code, r.kind, r.spec, r.wh, r.status],
-      statusCol: 4,
-      rows: (s) => [
-        { code: "CART-755-01", kind: "拣货车", spec: "三层周转车", wh: "WH755", status: "启用" },
-        { code: "CART-755-02", kind: "拣货车", spec: "笼车", wh: "WH755", status: "启用" },
-        { code: "SCALE-049-01", kind: "电子秤", spec: "30kg", wh: "WH049", status: "启用" },
-        { code: "PACK-001-01", kind: "打包台", spec: "标准打包台", wh: "WH001", status: "启用" }
-      ].concat((s.devices || []).filter((d) => /车|秤|台/.test(d.kind || "")).map((d) => ({ code: d.code, kind: d.kind, spec: d.spec, wh: d.wh, status: "启用" })))
-    },
     "WMS-2206": {
       hint: "生产退料入库由 PMC 下发，当前仅建立仓库接收框架。",
       placeholder: "退料单 / SKU",
@@ -478,7 +406,6 @@
     "WMS-2002": overviewPage,
     "WMS-2003": alertPage,
     "WMS-2004": taskPage,
-    "WMS-2707": packAnalysisPage,
     "WMS-1401": ifaceHubPage
   };
 

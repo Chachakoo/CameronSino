@@ -8,7 +8,7 @@
     locked: false,
     packHref: "#/f/WMS-2301"
   };
-  const CHIPS = ["CS-18650-3000", "CS-21700-5000", "CS0511", "B2B-CS0511-01", "FBA15DE1008", "CS18650-000104", "XX-未知型号"];
+  const CHIPS = ["CS-18650-3000", "CS-21700-5000", "CS0511", "B2B-CS0511-01", "FBA15DE1008", "CS18650-000104", "XX-未知SKU"];
 
   function ui() { return window.WMS_UI; }
   function state() { return ui().state(); }
@@ -38,7 +38,7 @@
   }
   function resolve(q) {
     const text = String(q || "").trim();
-    if (!text) return { error: "请扫描或输入电池型号、销售单号、出库单号或 DPP 码。" };
+    if (!text) return { error: "请扫描或输入电池SKU、销售单号、出库单号或 DPP 码。" };
     const upper = text.toUpperCase();
     const dpp = (state().dppCodes || []).find((c) => String(c.code).toUpperCase() === upper);
     if (dpp) return { sku: dpp.sku, qty: uiState.qty, source: "DPP码 " + dpp.code, locked: false, type: "" };
@@ -54,8 +54,8 @@
     }
     const hit = (state().products || []).find((p) => p.sku.toUpperCase() === upper)
       || (state().products || []).find((p) => p.sku.toUpperCase().indexOf(upper) >= 0 || String(p.name || "").toLowerCase().indexOf(text.toLowerCase()) >= 0);
-    if (hit) return { sku: hit.sku, qty: uiState.qty, source: "型号 " + hit.sku, locked: false, type: "" };
-    return { error: "未找到“" + text + "”的包装方案。请核对型号、单号或 DPP 码。" };
+    if (hit) return { sku: hit.sku, qty: uiState.qty, source: "SKU " + hit.sku, locked: false, type: "" };
+    return { error: "未找到“" + text + "”的包装方案。请核对SKU、单号或 DPP 码。" };
   }
   function cartonGross(p, scheme, l1, l2, l3) {
     const a = Number(scheme.qtyA || 1);
@@ -132,7 +132,7 @@
   function resultHtml(hit) {
     const tailKind = hit.plan.tail ? "warn" : "ok";
     const tail = hit.plan.tail
-      ? `尾箱：剩 ${hit.plan.tail} 块 = ${hit.plan.tailInner} 个小盒 → ${hit.plan.tailInner <= hit.scheme.m / 2 ? "可与同客户其他型号混箱，或改用小号外箱" : "单独使用同规格外箱并加填充物"}`
+      ? `尾箱：剩 ${hit.plan.tail} 块 = ${hit.plan.tailInner} 个小盒 → ${hit.plan.tailInner <= hit.scheme.m / 2 ? "可与同客户其他SKU混箱，或改用小号外箱" : "单独使用同规格外箱并加填充物"}`
       : "无尾箱，全部整箱";
     return `
       ${hit.head ? `<div class="scan-alert info">${esc(hit.head)}</div>` : ""}
@@ -204,7 +204,7 @@
     if (hit && hit.packHref) uiState.packHref = hit.packHref;
     const body = uiState.view === "PDA" ? pdaPreview(hit) : `
       <section class="panel">
-        <h2>扫描电池型号 / 销售单号 / 出库单号 / DPP 码</h2>
+        <h2>扫描电池SKU / 销售单号 / 出库单号 / DPP 码</h2>
         <div class="toolbar big-scan">
           <input id="scanQ" value="${esc(uiState.q)}" placeholder="例如 CS-18650-3000 或 CS0511" aria-label="扫描内容" />
           <button type="button" class="btn" id="scanGo">查询包装</button>

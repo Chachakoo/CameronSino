@@ -1,7 +1,7 @@
 (function () {
   const legacy = {
     "WMS-0106": "#/audit", "WMS-0201": "#/home", "WMS-2001": "#/home",
-    "WMS-0304": "#/products", "WMS-0306": "#/oem", "WMS-0309": "#/dg",
+    "WMS-0304": "#/products",
     "WMS-0403": "#/schemes", "WMS-0405": "#/scan", "WMS-2705": "#/scan",
     "WMS-0501": "#/asn", "WMS-0502": "#/asn", "WMS-0503": "#/asn", "WMS-0504": "#/asn", "WMS-0505": "#/asn",
     "WMS-0506": "#/inbound", "WMS-0509": "#/opening"
@@ -10,9 +10,9 @@
     ["工作台", ["WMS-2001"]],
     ["基础资料", {
       subgroups: [
-        ["仓储资料", ["WMS-0301", "WMS-0302", "WMS-0303", "WMS-0311"]],
+        ["仓储资料", ["WMS-0301", "WMS-0302", "WMS-0303"]],
         ["产品资料", ["WMS-1603", "WMS-0305", "WMS-0307", "WMS-0308"]],
-        ["包装资料", ["WMS-0401", "WMS-2101", "WMS-0402", "WMS-2707"]],
+        ["包装资料", ["WMS-0401", "WMS-2101", "WMS-0402", "WMS-0409"]],
         ["产品业务属性", ["WMS-0306", "WMS-0309", "WMS-2103"]],
         ["作业设备", ["WMS-0310", "WMS-2104"]],
         ["客户资料", ["WMS-1601", "WMS-1602"]]
@@ -144,6 +144,7 @@
     "WMS-2706": "混装包装计算",
     "WMS-2707": "包装分析",
     "WMS-0402": "包装方案",
+    "WMS-0409": "产品包装BOM",
     "WMS-1501": "客户退货管理",
     "WMS-1502": "签收管理",
     "WMS-1503": "清点管理",
@@ -187,6 +188,7 @@
     "#/f/WMS-0820": "出库管理",
     "#/f/WMS-0821": "出库管理",
     "#/f/WMS-0402": "基础资料",
+    "#/f/WMS-0409": "基础资料",
     "#/f/WMS-0405": "基础资料",
     "#/scan": "基础资料",
     "#/f/WMS-2102": "基础资料",
@@ -327,7 +329,7 @@
     return head(id, `
       <div class="note">${focus[id] || ""} 示例作业单 MOCN-261223-01。打印只生成预览，不连接标签机。</div>
       ${id === "WMS-0707" ? `<div class="grid kpis">${progress}</div>` : ""}
-      ${ui().table(["工单", "原厂型号", "数量", "标签", "状态", "已绑定", "箱号", "操作"], rows)}
+      ${ui().table(["工单", "原厂SKU", "数量", "标签", "状态", "已绑定", "箱号", "操作"], rows)}
       <div class="toolbar block-gap"><input id="bindCode" placeholder="扫描或输入 DPP 码" /><button type="button" class="btn" data-op="labelBind">绑定</button><button type="button" class="btn secondary" data-op="labelBindAll">绑定本工单已打印码</button></div>
       ${ui().table(["DPP码", "状态", "工单"], codes.map((c) => `<tr><td>${c.code}</td><td>${c.status}</td><td>${c.order || "—"}</td></tr>`))}
     `);
@@ -361,10 +363,10 @@
     return head(id, `
       <div class="note">${focus[id] || ""} 出库前会做 DG 校验。外部运单和面单是示例回写，不连接 TMS。</div>
       <div class="toolbar"><input id="shipCode" placeholder="出库复核 DPP 码" /><input id="shipWeight" placeholder="称重克数，可空" /><button type="button" class="btn" data-op="wave">生成 B2D 波次</button><button type="button" class="btn secondary" data-op="sow">播种到格口</button></div>
-      <h2>B2B</h2>${ui().table(["出库单", "销售单", "客户", "目的国", "型号", "数量", "状态", "操作"], b2b)}
-      <h2 class="block-gap">B2D</h2>${ui().table(["出库单", "销售单", "仓库", "目的国", "型号", "数量", "状态", "操作"], b2d)}
-      <h2 class="block-gap">FBA</h2>${ui().table(["货件", "FC", "FNSKU", "型号", "数量", "状态", "箱规", "操作"], fba)}
-      <div class="panel section"><h2>播种墙 ${state.wall ? state.wall.id : "WALL-01"}</h2>${slots.length ? ui().table(["格口", "订单", "型号", "数量"], slots.map((s) => `<tr><td>${s.slot}</td><td>${s.order}</td><td>${s.sku}</td><td class="num">${s.qty}</td></tr>`)) : ui().emptyHtml("播种墙还没有格口", "生成波次后，再把订单播到格口。")}</div>
+      <h2>B2B</h2>${ui().table(["出库单", "销售单", "客户", "目的国", "SKU", "数量", "状态", "操作"], b2b)}
+      <h2 class="block-gap">B2D</h2>${ui().table(["出库单", "销售单", "仓库", "目的国", "SKU", "数量", "状态", "操作"], b2d)}
+      <h2 class="block-gap">FBA</h2>${ui().table(["货件", "FC", "FNSKU", "SKU", "数量", "状态", "箱规", "操作"], fba)}
+      <div class="panel section"><h2>播种墙 ${state.wall ? state.wall.id : "WALL-01"}</h2>${slots.length ? ui().table(["格口", "订单", "SKU", "数量"], slots.map((s) => `<tr><td>${s.slot}</td><td>${s.order}</td><td>${s.sku}</td><td class="num">${s.qty}</td></tr>`)) : ui().emptyHtml("播种墙还没有格口", "生成波次后，再把订单播到格口。")}</div>
     `);
   }
 
@@ -379,9 +381,9 @@
     };
     return head(id, `
       <div class="note">${focus[id] || ""} 只有深圳1仓已贴标成品可调往海外仓。</div>
-      <div class="form-grid panel"><label><span class="lbl">目的仓<span class="req">*</span></span><input id="trTo" value="WH001" /></label><label><span class="lbl">型号<span class="req">*</span></span><input id="trSku" value="CS-18650-3000" /></label><label><span class="lbl">数量<span class="req">*</span></span><input id="trQty" value="12" /></label><label>签收箱号<input id="trCarton" placeholder="出库后自动带出" /></label><label>签收数量<input id="trRecv" value="48" /></label></div>
+      <div class="form-grid panel"><label><span class="lbl">目的仓<span class="req">*</span></span><input id="trTo" value="WH001" /></label><label><span class="lbl">SKU<span class="req">*</span></span><input id="trSku" value="CS-18650-3000" /></label><label><span class="lbl">数量<span class="req">*</span></span><input id="trQty" value="12" /></label><label>签收箱号<input id="trCarton" placeholder="出库后自动带出" /></label><label>签收数量<input id="trRecv" value="48" /></label></div>
       <div class="toolbar list-actions block-gap">${btn("创建", "trCreate")}</div>
-      ${ui().table(["调拨单", "从", "到", "型号", "数量", "状态", "轨迹", "箱号", "操作"], state.transfers.map((t) => `<tr><td>${t.id}</td><td>${t.from}</td><td>${t.to}</td><td>${t.sku}</td><td class="num">${t.qty}</td><td>${t.status}</td><td>${t.node}</td><td>${(t.cartons || []).join(",") || "—"}</td><td class="ops">${t.status !== "已完成" ? opBtn("推进", "transfer", `data-id="${t.id}"`) : ""}${opBtn("登记差异", "trDiff", `data-id="${t.id}"`)}</td></tr>`))}
+      ${ui().table(["调拨单", "从", "到", "SKU", "数量", "状态", "轨迹", "箱号", "操作"], state.transfers.map((t) => `<tr><td>${t.id}</td><td>${t.from}</td><td>${t.to}</td><td>${t.sku}</td><td class="num">${t.qty}</td><td>${t.status}</td><td>${t.node}</td><td>${(t.cartons || []).join(",") || "—"}</td><td class="ops">${t.status !== "已完成" ? opBtn("推进", "transfer", `data-id="${t.id}"`) : ""}${opBtn("登记差异", "trDiff", `data-id="${t.id}"`)}</td></tr>`))}
       ${ui().table(["调拨单", "计划", "签收", "差异", "状态"], (state.transferDiffs || []).map((d) => `<tr><td>${d.id}</td><td class="num">${d.plan}</td><td class="num">${d.received}</td><td class="num">${d.diff}</td><td>${d.status}</td></tr>`))}
     `);
   }
@@ -391,7 +393,7 @@
     if (id === "WMS-1301") {
       const inn = state.ledger.filter((r) => r.qty > 0).reduce((n, r) => n + r.qty, 0);
       const out = state.ledger.filter((r) => r.qty < 0).reduce((n, r) => n + Math.abs(r.qty), 0);
-      return head(id, `<div class="grid kpis"><div class="kpi"><div class="k">入库数量</div><div class="v">${inn}</div></div><div class="kpi"><div class="k">出库数量</div><div class="v">${out}</div></div></div>${ui().table(["时间", "单据", "型号", "数量"], state.ledger.slice(0, 12).map((r) => `<tr><td>${r.time.replace("T", " ").slice(0, 19)}</td><td>${r.docType}</td><td>${r.sku}</td><td class="num">${r.qty}</td></tr>`))}`);
+      return head(id, `<div class="grid kpis"><div class="kpi"><div class="k">入库数量</div><div class="v">${inn}</div></div><div class="kpi"><div class="k">出库数量</div><div class="v">${out}</div></div></div>${ui().table(["时间", "单据", "SKU", "数量"], state.ledger.slice(0, 12).map((r) => `<tr><td>${r.time.replace("T", " ").slice(0, 19)}</td><td>${r.docType}</td><td>${r.sku}</td><td class="num">${r.qty}</td></tr>`))}`);
     }
     if (id === "WMS-1302") {
       const byUser = {};
@@ -404,7 +406,7 @@
       return head(id, `<div class="grid kpis"><div class="kpi"><div class="k">已完成入库</div><div class="v">${done}/${state.asns.length}</div></div><div class="kpi"><div class="k">未完成 B2D</div><div class="v">${open}</div></div><div class="kpi"><div class="k">待处理异常</div><div class="v">${state.exceptions.filter((e) => e.status === "待处理").length}</div></div></div><p class="note">时效按当前示例单据状态统计。准确率看盘点和复核差异。</p>`);
     }
     if (id === "WMS-1304") {
-      return head(id, ui().table(["仓库", "型号", "批次", "数量", "状态"], state.inventory.map((r) => `<tr><td>${r.wh}</td><td>${r.sku}</td><td>${r.batch}</td><td>${r.qty}</td><td>${r.status}</td></tr>`)));
+      return head(id, ui().table(["仓库", "SKU", "批次", "数量", "状态"], state.inventory.map((r) => `<tr><td>${r.wh}</td><td>${r.sku}</td><td>${r.batch}</td><td>${r.qty}</td><td>${r.status}</td></tr>`)));
     }
     const bySupplier = {};
     state.asns.forEach((a) => { bySupplier[a.supplier] = bySupplier[a.supplier] || { docs: 0, ng: 0 }; bySupplier[a.supplier].docs += 1; if (a.iqc && a.iqc.pass === false) bySupplier[a.supplier].ng += 1; });
@@ -449,34 +451,34 @@
       state.safety.forEach((s) => { const avail = WMS.stockSummary(state, s.wh).available; if (avail < s.min) alerts.push(["安全库存", s.wh, s.sku + " 可用 " + avail]); });
       return head(id, ui().table(["类型", "对象", "说明"], alerts.map((a) => `<tr><td>${a[0]}</td><td>${a[1]}</td><td>${a[2]}</td></tr>`)));
     }
-    if (id === "WMS-0305") return head(id, `<div class="form-grid panel"><label><span class="lbl">型号<span class="req">*</span></span><input id="mSku" value="CS-EFT822SL" /></label><label><span class="lbl">长 mm<span class="req">*</span></span><input id="mL" value="66" /></label><label><span class="lbl">宽 mm<span class="req">*</span></span><input id="mW" value="37" /></label><label><span class="lbl">高 mm<span class="req">*</span></span><input id="mH" value="19" /></label><label><span class="lbl">净重 g<span class="req">*</span></span><input id="mG" value="172" /></label></div><div class="toolbar block-gap">${btn("保存测量", "measure")}</div><p class="muted">清单写明差异大于 5% 时预警。这里按清单的 5%。</p>${ui().table(["型号", "长", "宽", "高", "重量", "超差"], state.measurements.map((m) => `<tr><td>${m.sku}</td><td class="num">${m.l}</td><td class="num">${m.w}</td><td class="num">${m.h}</td><td class="num">${m.netG}</td><td>${m.over ? "是" : "否"}</td></tr>`))}`);
+    if (id === "WMS-0305") return head(id, `<div class="form-grid panel"><label><span class="lbl">SKU<span class="req">*</span></span><input id="mSku" value="CS-EFT822SL" /></label><label><span class="lbl">长 mm<span class="req">*</span></span><input id="mL" value="66" /></label><label><span class="lbl">宽 mm<span class="req">*</span></span><input id="mW" value="37" /></label><label><span class="lbl">高 mm<span class="req">*</span></span><input id="mH" value="19" /></label><label><span class="lbl">净重 g<span class="req">*</span></span><input id="mG" value="172" /></label></div><div class="toolbar block-gap">${btn("保存测量", "measure")}</div><p class="muted">清单写明差异大于 5% 时预警。这里按清单的 5%。</p>${ui().table(["SKU", "长", "宽", "高", "重量", "超差"], state.measurements.map((m) => `<tr><td>${m.sku}</td><td class="num">${m.l}</td><td class="num">${m.w}</td><td class="num">${m.h}</td><td class="num">${m.netG}</td><td>${m.over ? "是" : "否"}</td></tr>`))}`);
     if (id === "WMS-0307") return head(id, ui().table(["组合品", "名称", "子件"], state.combos.map((c) => `<tr><td>${c.id}</td><td>${c.name}</td><td>${c.lines.map((l) => l.sku + "×" + l.qty).join("，")}</td></tr>`)));
     if (id === "WMS-0310") return head(id, ui().table(["设备", "类型", "规格", "仓库", "打印机"], state.devices.filter((d) => d.kind === "PDA" || /PDA/.test(d.kind || "")).map((d) => `<tr><td>${d.code}</td><td>${d.kind}</td><td>${d.spec}</td><td>${d.wh}</td><td>${d.printer || "—"}</td></tr>`)));
-    if (id === "WMS-0404") return head(id, `<div class="toolbar"><input id="impScheme" value="CS-EFT822SL,PB-DOOR,6,CT-A,4" /><button type="button" class="btn" data-op="importScheme">导入并提交审核</button></div><p class="muted">格式：型号,产品盒,小盒装数,外箱,外箱装数。导入后为待审核。</p>`);
+    if (id === "WMS-0404") return head(id, `<div class="toolbar"><input id="impScheme" value="CS-EFT822SL,PB-DOOR,6,CT-A,4" /><button type="button" class="btn" data-op="importScheme">导入并提交审核</button></div><p class="muted">格式：SKU,产品盒,小盒装数,外箱,外箱装数。导入后为待审核。</p>`);
     if (id === "WMS-0406") return head(id, `<textarea id="mixText" class="full" rows="4">CS-18650-3000,20\nCS-21700-5000,6</textarea><div class="toolbar block-gap">${btn("计算混装", "mix")}</div><div id="mixResult"></div>`);
     if (id === "WMS-0407" || id === "WMS-0609") return head(id, `${ui().table(["编码", "仓库", "库存", "安全库存"], state.materialStock.map((r) => `<tr><td>${r.code}</td><td>${r.wh}</td><td class="num">${r.qty}</td><td class="num">${r.safety}</td></tr>`))}<div class="toolbar block-gap"><input id="issueCode" value="SB-50" /><input id="issueQty" value="2" /><button type="button" class="btn" data-op="issue">领用</button></div>`);
     if (id === "WMS-0408") {
       const covered = state.products.filter((p) => p.scheme).length;
       return head(id, `<div class="grid kpis"><div class="kpi"><div class="k">已配置方案</div><div class="v">${covered}/${state.products.length}</div></div><div class="kpi"><div class="k">未配置</div><div class="v">${state.products.filter((p) => !p.scheme).map((p) => p.sku).join("、") || "无"}</div></div></div>`);
     }
-    if (id === "WMS-0507") return head(id, ui().table(["退货单", "客户", "型号", "数量", "DPP", "状态", "操作"], state.returns.map((r) => `<tr><td>${r.id}</td><td>${r.customer}</td><td>${r.sku}</td><td class="num">${r.qty}</td><td>${r.dpp}</td><td>${r.status}${r.result ? " / " + r.result : ""}</td><td class="ops">${r.status === "待签收" ? opBtn("良品上架", "retOk", `data-id="${r.id}"`) + opBtn("不良", "retNg", `data-id="${r.id}"`, true) : ""}</td></tr>`)));
-    if (id === "WMS-0508") return head(id, `<div class="toolbar"><input id="othSku" value="CS-18650-3000" /><input id="othQty" value="3" /><input id="othReason" value="生产退料" /><button type="button" class="btn" data-op="otherIn">其他入库</button></div>${ui().table(["型号", "数量", "原因", "操作人"], state.otherIns.map((r) => `<tr><td>${r.sku}</td><td class="num">${r.qty}</td><td>${r.reason}</td><td>${r.user}</td></tr>`))}`);
-    if (id === "WMS-0602") return head(id, ui().table(["箱号", "仓库", "库位", "型号", "数量", "状态", "操作"], state.cartons.map((c) => `<tr><td>${c.id}</td><td>${c.wh}</td><td>${c.cell}</td><td>${c.sku}</td><td class="num">${c.qty}</td><td>${c.status}</td><td class="ops">${c.status === "在库" ? opBtn("拆箱", "unpack", `data-id="${c.id}"`) : ""}</td></tr>`)));
-    if (id === "WMS-0604") return head(id, `<div class="form-grid panel"><label><span class="lbl">型号<span class="req">*</span></span><input id="mvSku" value="CS-18650-3000" /></label><label><span class="lbl">源库位<span class="req">*</span></span><input id="mvFrom" value="WH755-01-A1" /></label><label><span class="lbl">目标库位<span class="req">*</span></span><input id="mvTo" value="WH755-160-F2" /></label><label><span class="lbl">数量<span class="req">*</span></span><input id="mvQty" value="10" /></label></div><div class="toolbar block-gap">${btn("确认移库", "move")}</div>`);
+    if (id === "WMS-0507") return head(id, ui().table(["退货单", "客户", "SKU", "数量", "DPP", "状态", "操作"], state.returns.map((r) => `<tr><td>${r.id}</td><td>${r.customer}</td><td>${r.sku}</td><td class="num">${r.qty}</td><td>${r.dpp}</td><td>${r.status}${r.result ? " / " + r.result : ""}</td><td class="ops">${r.status === "待签收" ? opBtn("良品上架", "retOk", `data-id="${r.id}"`) + opBtn("不良", "retNg", `data-id="${r.id}"`, true) : ""}</td></tr>`)));
+    if (id === "WMS-0508") return head(id, `<div class="toolbar"><input id="othSku" value="CS-18650-3000" /><input id="othQty" value="3" /><input id="othReason" value="生产退料" /><button type="button" class="btn" data-op="otherIn">其他入库</button></div>${ui().table(["SKU", "数量", "原因", "操作人"], state.otherIns.map((r) => `<tr><td>${r.sku}</td><td class="num">${r.qty}</td><td>${r.reason}</td><td>${r.user}</td></tr>`))}`);
+    if (id === "WMS-0602") return head(id, ui().table(["箱号", "仓库", "库位", "SKU", "数量", "状态", "操作"], state.cartons.map((c) => `<tr><td>${c.id}</td><td>${c.wh}</td><td>${c.cell}</td><td>${c.sku}</td><td class="num">${c.qty}</td><td>${c.status}</td><td class="ops">${c.status === "在库" ? opBtn("拆箱", "unpack", `data-id="${c.id}"`) : ""}</td></tr>`)));
+    if (id === "WMS-0604") return head(id, `<div class="form-grid panel"><label><span class="lbl">SKU<span class="req">*</span></span><input id="mvSku" value="CS-18650-3000" /></label><label><span class="lbl">源库位<span class="req">*</span></span><input id="mvFrom" value="WH755-01-A1" /></label><label><span class="lbl">目标库位<span class="req">*</span></span><input id="mvTo" value="WH755-160-F2" /></label><label><span class="lbl">数量<span class="req">*</span></span><input id="mvQty" value="10" /></label></div><div class="toolbar block-gap">${btn("确认移库", "move")}</div>`);
     if (id === "WMS-0605") return head(id, `<div class="toolbar"><input id="fzSku" value="CS-21700-5000" /><input id="fzBatch" value="DF-20261118-004" /><button type="button" class="btn" data-op="freeze">冻结</button><button type="button" class="btn secondary" data-op="unfreeze">解冻</button></div><p class="note">冻结后的库存不能再被出库扣减，因为出库只扣可用库存。</p>`);
-    if (id === "WMS-0606") return head(id, `<div class="toolbar list-actions">${btn("创建", "count")}</div>${state.counts.length ? state.counts.map((c) => `<div class="panel section"><h2>${c.id} · ${c.kind} · ${c.status}</h2><p class="muted">盲盘不显示系统数。按下列库位顺序填写实盘数量，每行一个数字。</p><p>${c.lines.map((l) => l.cell + " " + l.sku).join("<br>")}</p>${c.status === "待盲盘" ? `<textarea id="cntText" class="full" rows="4"></textarea><div class="btn-row"><button type="button" class="btn" data-op="countSubmit" data-id="${c.id}">提交盲盘</button></div>` : ""}${c.status === "待复盘审批" ? `<div class="btn-row">${btn("主管审批差异", "countOk", `data-id="${c.id}"`)}</div>` : ""}${c.status !== "待盲盘" ? ui().table(["库位", "型号", "系统", "实盘"], c.lines.map((l) => `<tr><td>${l.cell}</td><td>${l.sku}</td><td class="num">${l.system}</td><td class="num">${l.counted}</td></tr>`)) : ""}</div>`).join("") : ui().emptyHtml("还没有盘点单", "点击创建后开始盲盘。")}`);
-    if (id === "WMS-0607") return head(id, ui().table(["仓库", "型号", "安全库存", "当前可用"], state.safety.map((s) => `<tr><td>${s.wh}</td><td>${s.sku}</td><td class="num">${s.min}</td><td class="num">${WMS.stockSummary(state, s.wh).available}</td></tr>`)));
+    if (id === "WMS-0606") return head(id, `<div class="toolbar list-actions">${btn("创建", "count")}</div>${state.counts.length ? state.counts.map((c) => `<div class="panel section"><h2>${c.id} · ${c.kind} · ${c.status}</h2><p class="muted">盲盘不显示系统数。按下列库位顺序填写实盘数量，每行一个数字。</p><p>${c.lines.map((l) => l.cell + " " + l.sku).join("<br>")}</p>${c.status === "待盲盘" ? `<textarea id="cntText" class="full" rows="4"></textarea><div class="btn-row"><button type="button" class="btn" data-op="countSubmit" data-id="${c.id}">提交盲盘</button></div>` : ""}${c.status === "待复盘审批" ? `<div class="btn-row">${btn("主管审批差异", "countOk", `data-id="${c.id}"`)}</div>` : ""}${c.status !== "待盲盘" ? ui().table(["库位", "SKU", "系统", "实盘"], c.lines.map((l) => `<tr><td>${l.cell}</td><td>${l.sku}</td><td class="num">${l.system}</td><td class="num">${l.counted}</td></tr>`)) : ""}</div>`).join("") : ui().emptyHtml("还没有盘点单", "点击创建后开始盲盘。")}`);
+    if (id === "WMS-0607") return head(id, ui().table(["仓库", "SKU", "安全库存", "当前可用"], state.safety.map((s) => `<tr><td>${s.wh}</td><td>${s.sku}</td><td class="num">${s.min}</td><td class="num">${WMS.stockSummary(state, s.wh).available}</td></tr>`)));
     if (id.startsWith("WMS-09")) return transferPage(id);
     if (id === "WMS-1001") return head(id, ui().table(["异常", "类型", "对象", "说明", "状态", "操作"], state.exceptions.map((e) => `<tr><td>${e.id}</td><td>${e.type}</td><td>${e.ref}</td><td>${e.note}</td><td>${e.status}</td><td class="ops">${e.status === "待处理" ? opBtn("关闭", "exClose", `data-id="${e.id}"`) : ""}</td></tr>`)));
     if (id === "WMS-1002") return head(id, ui().table(["截单", "订单", "状态", "结果", "操作"], state.cancels.map((c) => `<tr><td>${c.id}</td><td>${c.order}</td><td>${c.status}</td><td>${c.result || "—"}</td><td class="ops">${c.status === "待判定" ? opBtn("按进度判定", "cancel", `data-id="${c.id}"`) : ""}</td></tr>`)));
-    if (id === "WMS-1003") return head(id, ui().table(["单号", "型号", "批次", "数量", "类型", "状态", "操作"], state.defects.map((d) => `<tr><td>${d.id}</td><td>${d.sku}</td><td>${d.batch}</td><td class="num">${d.qty}</td><td>${d.type}</td><td>${d.status}</td><td class="ops">${opBtn("退供应商", "defect", `data-id="${d.id}" data-act="退供应商"`)}${ui().dangerAction("报废", "scrap:" + d.id, `data-op="defect" data-id="${d.id}" data-act="报废"`)}</td></tr>`)));
-    if (id === "WMS-1004") return head(id, ui().table(["退货单", "型号", "数量", "状态", "操作"], state.supplierReturns.map((d) => `<tr><td>${d.id}</td><td>${d.sku}</td><td class="num">${d.qty}</td><td>${d.status}</td><td class="ops">${d.status === "待出库" ? opBtn("退货出库", "vrShip", `data-id="${d.id}"`) : ""}</td></tr>`)) + (state.supplierReturns.length ? "" : `<div class="panel">${ui().emptyHtml("还没有供应商退货单", "先在不良品管理里选择退供应商。")}</div>`));
+    if (id === "WMS-1003") return head(id, ui().table(["单号", "SKU", "批次", "数量", "类型", "状态", "操作"], state.defects.map((d) => `<tr><td>${d.id}</td><td>${d.sku}</td><td>${d.batch}</td><td class="num">${d.qty}</td><td>${d.type}</td><td>${d.status}</td><td class="ops">${opBtn("退供应商", "defect", `data-id="${d.id}" data-act="退供应商"`)}${ui().dangerAction("报废", "scrap:" + d.id, `data-op="defect" data-id="${d.id}" data-act="报废"`)}</td></tr>`)));
+    if (id === "WMS-1004") return head(id, ui().table(["退货单", "SKU", "数量", "状态", "操作"], state.supplierReturns.map((d) => `<tr><td>${d.id}</td><td>${d.sku}</td><td class="num">${d.qty}</td><td>${d.status}</td><td class="ops">${d.status === "待出库" ? opBtn("退货出库", "vrShip", `data-id="${d.id}"`) : ""}</td></tr>`)) + (state.supplierReturns.length ? "" : `<div class="panel">${ui().emptyHtml("还没有供应商退货单", "先在不良品管理里选择退供应商。")}</div>`));
     if (id === "WMS-1005") return head(id, `<div class="toolbar"><input id="traceCode" value="CS18650-000101" /><button type="button" class="btn" data-op="trace">追溯</button></div><div id="traceResult" class="panel">${ui().emptyHtml("输入 DPP 码", "追溯会显示绑定、仓库和出库单。")}</div>`);
     if (id === "WMS-1006") return head(id, `<div class="toolbar"><input id="evOrder" value="B2D-3973453" /><button type="button" class="btn" data-op="evidence">登记打包留证</button></div>${ui().table(["出库单", "时间", "操作人"], state.evidence.map((e) => `<tr><td>${e.order}</td><td>${e.time}</td><td>${e.user}</td></tr>`))}<p class="muted">原型只登记留证记录，不调用摄像头。</p>`);
-    if (id === "WMS-1101") return head(id, ui().table(["型号", "校验结果"], state.products.map((p) => { const r = WMS_OPS.dgCheck(state, p.sku); return `<tr><td>${p.sku}</td><td>${r.ok ? "通过" : "拦截"} · ${r.note}</td></tr>`; })));
-    if (id === "WMS-1102") return head(id, `<div class="toolbar list-actions">${btn("预览 DG 标签", "print", `data-type="DG标签"`)}</div><div class="panel" id="printBox">${ui().emptyHtml("还没有 DG 标签预览", "点击预览后生成标签和文件包清单。")}</div>${ui().table(["型号", "UN", "Section", "标签", "文件包"], state.dg.map((d) => `<tr><td>${d.sku}</td><td>${d.un || "—"}</td><td>${d.section || "—"}</td><td>${d.label}</td><td>${d.un ? "MSDS / UN38.3 摘要" : "无"}</td></tr>`))}`);
+    if (id === "WMS-1101") return head(id, ui().table(["SKU", "校验结果"], state.products.map((p) => { const r = WMS_OPS.dgCheck(state, p.sku); return `<tr><td>${p.sku}</td><td>${r.ok ? "通过" : "拦截"} · ${r.note}</td></tr>`; })));
+    if (id === "WMS-1102") return head(id, `<div class="toolbar list-actions">${btn("预览 DG 标签", "print", `data-type="DG标签"`)}</div><div class="panel" id="printBox">${ui().emptyHtml("还没有 DG 标签预览", "点击预览后生成标签和文件包清单。")}</div>${ui().table(["SKU", "UN", "Section", "标签", "文件包"], state.dg.map((d) => `<tr><td>${d.sku}</td><td>${d.un || "—"}</td><td>${d.section || "—"}</td><td>${d.label}</td><td>${d.un ? "MSDS / UN38.3 摘要" : "无"}</td></tr>`))}`);
     if (id === "WMS-1103") return head(id, `<div class="panel"><p>破损、漏液、起鼓电池进入危险品隔离区。IQC 整批不良会把库存记到不良状态。</p><p>当前不良数量：${WMS.stockSummary(state, state.currentWh).defective}</p><p>隔离库位：${state.currentWh}-DG-01。示例限额：同一库位不超过 200 块。</p></div>`);
-    if (id === "WMS-1201" || id === "WMS-1203" || id === "WMS-1204") return head(id, ui().table(["DPP码", "型号", "批次", "仓库", "状态", "单据"], state.dppCodes.map((c) => `<tr><td>${c.code}</td><td>${c.sku}</td><td>${c.batch}</td><td>${c.wh}</td><td>${c.status}</td><td>${c.order || "—"}</td></tr>`)));
+    if (id === "WMS-1201" || id === "WMS-1203" || id === "WMS-1204") return head(id, ui().table(["DPP码", "SKU", "批次", "仓库", "状态", "单据"], state.dppCodes.map((c) => `<tr><td>${c.code}</td><td>${c.sku}</td><td>${c.batch}</td><td>${c.wh}</td><td>${c.status}</td><td>${c.order || "—"}</td></tr>`)));
     if (id === "WMS-1202") return head(id, `<div class="note">德国仓出库，或目的国为欧盟的订单，复核时必须扫到已绑定 DPP 码。可到出库页用 B2D-3973454 验证：不填码会拦截，填 CS18650-000103 可通过。</div><a class="btn" href="#/f/WMS-0810">去出库复核</a>`);
     if (id === "WMS-1205") return head(id, `<div class="toolbar"><input id="rpSku" value="CS-18650-3000" /><input id="rpQty" value="2" /><button type="button" class="btn" data-op="replenish">生成补码并绑定</button></div><p>当前仓：${state.currentWh}。补码写入码池，状态为已绑定。</p>`);
     if (id.startsWith("WMS-13")) return reportPage(id);

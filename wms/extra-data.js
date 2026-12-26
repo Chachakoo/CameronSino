@@ -85,7 +85,7 @@
     state.migration = { status: "待对账", rows: [
       { item: "仓库", old: 8, next: 5, note: "按当前示例维护深圳1仓、深圳2仓、香港仓、美国仓、德国仓" },
       { item: "库存行", old: 18264, next: 18264, note: "示例对账，未连接生产库" },
-      { item: "产品型号", old: 20000, next: 20000, note: "示例对账" }
+      { item: "产品SKU", old: 20000, next: 20000, note: "示例对账" }
     ]};
     state.printJobs = [];
     state.otherStockReady = true;

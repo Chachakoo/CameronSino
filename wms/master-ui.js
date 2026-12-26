@@ -6,6 +6,7 @@
     locBatch: false, locPreview: null, locImport: "", locPrint: [], locPrintPreview: false,
     matQ: "", matCat: "", matStatus: "", matPage: 1, matView: "", matEdit: null, matImage: "",
     schQ: "", schSku: "", schStatus: "", schPage: 1, schView: "", schEdit: null, schTool: "",
+    bomQ: "", bomLabel: "", bomChannel: "", bomStatus: "", bomPage: 1, bomSel: "",
     stWh: "", stZone: "",
     recSku: "CS-18650-3000", recResult: null, querySku: "CS-18650-3000", queryQty: "1000", queryOrder: "", queryResult: null,
     mixText: "CS-18650-3000,20\nCS-21700-5000,6", mixResult: null, importText: "", importResult: null,
@@ -45,8 +46,8 @@
   function field(id, label, value, req, extra) {
     return kit().field(id, label, value, req, extra, uiState.errors);
   }
-  function select(id, label, value, options, req) {
-    return kit().select(id, label, value, options, req);
+  function select(id, label, value, options, req, extra) {
+    return kit().select(id, label, value, options, req, extra);
   }
   function val(id) { const el = document.getElementById(id); return el ? el.value : ""; }
   function checked(id) { const el = document.getElementById(id); return !!(el && (el.type === "checkbox" ? el.checked : el.value === "是" || el.value === "true")); }
@@ -101,18 +102,22 @@
       kind: "form",
       title: editing.isNew ? "新增仓库" : "编辑仓库",
       body: `<div class="form-grid">
+          <div class="section-title">基础信息</div>
           ${field("whCode", "仓库编码", formWh.code, true, editing.isNew ? "" : "disabled")}
-          ${field("whName", "仓库名称", formWh.name, true)}
+          ${field("whName", "仓库名称", formWh.name, true, "span-2")}
           ${select("whType", "仓库类型", formWh.type, s.whTypes || ["成品仓"], true)}
+          ${select("whAttr", "仓库属性", formWh.attr, ["国内仓", "海外仓"], true)}
+          ${field("whTz", "时区", formWh.tz, true)}
+          <div class="section-title">地址信息</div>
           ${field("whCountry", "所属国家/地区", formWh.country, true)}
           ${field("whProvince", "省/州", formWh.province)}
           ${field("whCity", "城市", formWh.city)}
-          ${field("whAddress", "详细地址", formWh.address)}
+          ${field("whAddress", "详细地址", formWh.address, false, "span-all")}
           ${field("whZip", "邮政编码", formWh.zip)}
+          <div class="section-title">联系人信息</div>
           ${field("whContact", "联系人", formWh.contact)}
           ${field("whPhone", "联系电话", formWh.phone)}
-          ${field("whTz", "时区", formWh.tz, true)}
-          ${select("whAttr", "仓库属性", formWh.attr, ["国内仓", "海外仓"], true)}
+          <div class="section-title">仓库配置</div>
           ${select("whPmc", "贴标能力", formWh.pmc ? "是" : "否", ["是", "否"])}
           ${select("whDefault", "默认发货仓", formWh.defaultShip ? "是" : "否", ["是", "否"])}
           ${kit().switchField("whStatus", enabledOn(formWh.status || "启用"))}
@@ -167,7 +172,14 @@
     const countries = [...new Set(s.warehouses.map((w) => w.country))];
     const view = uiState.whView ? s.warehouses.find((w) => w.code === uiState.whView) : null;
     const editing = uiState.form && uiState.form.kind === "wh" ? uiState.form : null;
-    const modal = editing ? warehouseFormModal(s, editing) : (view ? warehouseDetailModal(s, view) : "");
+    const importer = uiState.form && uiState.form.kind === "whImport" ? kit().modal({
+      maskId: "appModalMask", size: "import", kind: "import", title: "导入仓库",
+      body: `<div class="modal-section"><h3>下载导入模板</h3><p class="muted">仓库导入模板，CSV 格式。列：仓库编码、名称、类型、国家、城市、时区、属性。</p><button class="btn secondary" type="button" id="whTpl">下载模板</button></div>
+      <div class="modal-section"><h3>文件上传</h3><input id="whFile" type="file" accept=".csv,.txt" /><textarea id="whImportText" class="full" rows="5">${esc(uiState.importText)}</textarea></div>
+      <div class="modal-section"><h3>导入规则</h3><ul class="muted"><li>导入数据需要经过校验。</li><li>仓库编码必须唯一。</li></ul></div>`,
+      footer: `<button class="btn secondary" type="button" id="mdCancel">取消</button><button class="btn" type="button" id="whImportGo">确认导入</button>`
+    }) : "";
+    const modal = editing ? warehouseFormModal(s, editing) : (importer || (view ? warehouseDetailModal(s, view) : ""));
     const rows = info.rows.map((w) => `<tr>
       <td>${esc(w.code)}</td><td>${esc(w.name)}</td><td>${esc(w.type)}</td><td>${esc(w.country)}</td><td>${esc(w.city || "")}</td>
       <td>${statusTag(w.status || "启用")}</td>
@@ -183,7 +195,7 @@
         <button class="btn" type="button" id="whFilter">查询</button>
         <button class="btn secondary" type="button" id="whReset">重置</button>
       </div>
-      <div class="toolbar list-actions"><button class="btn" type="button" id="whNew">新增</button></div>
+      <div class="toolbar list-actions"><button class="btn secondary" type="button" id="whExport">导出</button><button class="btn secondary" type="button" id="whImport">导入</button><button class="btn" type="button" id="whNew">新增</button></div>
       <div class="table-wrap"><table><thead><tr>${["仓库编码", "名称", "类型", "国家", "城市", "状态", "库区数", "库位数", "操作"].map((h) => `<th>${h}</th>`).join("")}</tr></thead><tbody>${rows.join("") || `<tr><td colspan="9">${ui().emptyHtml("没有仓库", "调整筛选条件或新增仓库。")}</td></tr>`}</tbody></table></div>
       ${pager("wh", info)}</div>${pageModals(modal)}`);
   }
@@ -196,11 +208,13 @@
     return kit().modal({
       maskId: "appModalMask", size: "form", kind: "form", title: editing.isNew ? "新增库区" : "编辑库区",
       body: `<div class="form-grid">
-      ${select("znWh", "所属仓库", z.wh, s.warehouses.map((w) => ({ value: w.code, label: w.name + " " + w.code })), true)}
+      <div class="section-title">基础信息</div>
+      ${select("znWh", "所属仓库", z.wh, s.warehouses.map((w) => ({ value: w.code, label: w.name + " " + w.code })), true, "span-2")}
       ${field("znCode", "库区编码", z.code, true, editing.isNew ? "" : "disabled")}
-      ${field("znName", "库区名称", z.name, true)}
+      ${field("znName", "库区名称", z.name, true, "span-2")}
       ${select("znType", "库区类型", z.typeName || z.type, s.zoneTypes || [], true)}
-      ${field("znDesc", "库区描述", z.desc)}
+      ${field("znDesc", "库区描述", z.desc, false, "span-all")}
+      <div class="section-title">存放规则</div>
       ${select("znMixSku", "允许混放SKU", z.mixSku ? "是" : "否", ["是", "否"])}
       ${select("znMixBatch", "允许混放批次", z.mixBatch ? "是" : "否", ["是", "否"])}
       ${field("znTemp", "温度要求", z.temp)}
@@ -228,6 +242,13 @@
     const info = pageSlice(list, uiState.zonePage);
     uiState.zonePage = info.page;
     const form = zoneFormModal();
+    const importer = uiState.form && uiState.form.kind === "znImport" ? kit().modal({
+      maskId: "appModalMask", size: "import", kind: "import", title: "导入库区",
+      body: `<div class="modal-section"><h3>下载导入模板</h3><p class="muted">库区导入模板，CSV 格式。列：库区编码、名称、仓库编码、类型、混放SKU、混放批次。</p><button class="btn secondary" type="button" id="znTpl">下载模板</button></div>
+      <div class="modal-section"><h3>文件上传</h3><input id="znFile" type="file" accept=".csv,.txt" /><textarea id="znImportText" class="full" rows="5">${esc(uiState.importText)}</textarea></div>
+      <div class="modal-section"><h3>导入规则</h3><ul class="muted"><li>导入数据需要经过校验。</li><li>同一仓库内库区编码必须唯一。</li></ul></div>`,
+      footer: `<button class="btn secondary" type="button" id="mdCancel">取消</button><button class="btn" type="button" id="znImportGo">确认导入</button>`
+    }) : "";
     const view = uiState.zoneView ? s.zones.find((x) => x.code === uiState.zoneView) : null;
     const detail = view ? kit().modal({
       maskId: "appModalMask", size: "detail", kind: "detail", title: "库区详情",
@@ -252,9 +273,9 @@
       <select id="znTypeQ"><option value="">库区类型</option>${(s.zoneTypes || []).map((t) => `<option ${uiState.zoneType === t ? "selected" : ""}>${t}</option>`).join("")}</select>
       <select id="znStatusQ"><option value="">状态</option>${["启用", "停用"].map((t) => `<option ${uiState.zoneStatus === t ? "selected" : ""}>${t}</option>`).join("")}</select>
       <button class="btn" type="button" id="znFilter">查询</button><button class="btn secondary" type="button" id="znReset">重置</button>
-    </div><div class="toolbar list-actions"><button class="btn" type="button" id="znNew">新增</button></div>
+    </div><div class="toolbar list-actions"><button class="btn secondary" type="button" id="znExport">导出</button><button class="btn secondary" type="button" id="znImport">导入</button><button class="btn" type="button" id="znNew">新增</button></div>
     <div class="table-wrap"><table><thead><tr>${["库区编码", "名称", "仓库", "类型", "混放SKU", "状态", "库位数", "操作"].map((h) => `<th>${h}</th>`).join("")}</tr></thead><tbody>${rows.join("") || `<tr><td colspan="8">${ui().emptyHtml("没有库区", "调整筛选或新增库区。")}</td></tr>`}</tbody></table></div>
-    ${pager("zone", info)}</div>${pageModals(form || detail)}`);
+    ${pager("zone", info)}</div>${pageModals(form || importer || detail)}`);
   }
 
   function locationPage() {
@@ -276,11 +297,11 @@
       maskId: "appModalMask", size: "form", kind: "form", title: editing.isNew ? "新增库位" : "编辑库位",
       body: `<div class="form-grid">
       <div class="section-title">基础信息</div>
-      ${select("lcZone", "所属库区", loc.zone, s.zones.map((z) => ({ value: z.code, label: z.code + " " + z.name })), true)}
+      ${select("lcZone", "所属库区", loc.zone, s.zones.map((z) => ({ value: z.code, label: z.code + " " + z.name })), true, "span-2")}
       ${field("lcWh", "所属仓库", loc.wh, true, "disabled")}
-      ${select("lcType", "库位类型", loc.type, s.locTypes || [], true)}
       ${field("lcCode", "库位编码", loc.code, true, editing.isNew ? "" : "disabled")}
-      ${field("lcName", "库位名称", loc.name)}
+      ${field("lcName", "库位名称", loc.name, false, "span-2")}
+      ${select("lcType", "库位类型", loc.type, s.locTypes || [], true)}
       ${field("lcShelf", "货架编号", loc.shelf)}
       <div class="section-title">位置与容量</div>
       ${field("lcLevel", "层号", loc.level)}${field("lcBin", "格号", loc.bin)}${field("lcCap", "最大容量", loc.capacity)}
@@ -328,7 +349,7 @@
         ${kvItem("容量", view.capacity + " " + (view.unit || ""))}${kvItem("当前占用", String(WMS_MASTER.stockAtCell(s, view.code)))}
         ${kvItem("拣货顺序", String(view.pickSeq || "—"))}${kvItem("最大承重", String(view.maxKg || "—"))}
       </div></div>
-      <div class="modal-section"><h3>库存明细</h3>${ui().table(["型号", "批次", "数量", "状态"], s.inventory.filter((r) => r.cell === view.code).map((r) => `<tr><td>${esc(r.sku)}</td><td>${esc(r.batch)}</td><td class="num">${r.qty}</td><td>${esc(r.status)}</td></tr>`))}</div>`,
+      <div class="modal-section"><h3>库存明细</h3>${ui().table(["SKU", "批次", "数量", "状态"], s.inventory.filter((r) => r.cell === view.code).map((r) => `<tr><td>${esc(r.sku)}</td><td>${esc(r.batch)}</td><td class="num">${r.qty}</td><td>${esc(r.status)}</td></tr>`))}</div>`,
       footer: `<button class="btn secondary" type="button" id="mdCloseView">关闭</button><button class="btn" type="button" id="lcDetailEdit">编辑</button>`
     }) : "";
     const validCodes = new Set(list.map((l) => l.code));
@@ -356,13 +377,84 @@
     ${pager("loc", info)}</div>${pageModals(form || batch || importer || printBox || detail)}`);
   }
 
+  function locModalHtml() {
+    const s = state();
+    const editing = uiState.form && uiState.form.kind === "loc" ? uiState.form : null;
+    const loc = editing ? editing.data : null;
+    const form = loc ? kit().modal({
+      maskId: "appModalMask", size: "form", kind: "form", title: editing.isNew ? "新增库位" : "编辑库位",
+      body: `<div class="form-grid">
+      <div class="section-title">基础信息</div>
+      ${select("lcZone", "所属库区", loc.zone, s.zones.map((z) => ({ value: z.code, label: z.code + " " + z.name })), true, "span-2")}
+      ${field("lcWh", "所属仓库", loc.wh, true, "disabled")}
+      ${field("lcCode", "库位编码", loc.code, true, editing.isNew ? "" : "disabled")}
+      ${field("lcName", "库位名称", loc.name, false, "span-2")}
+      ${select("lcType", "库位类型", loc.type, s.locTypes || [], true)}
+      ${field("lcShelf", "货架编号", loc.shelf)}
+      <div class="section-title">位置与容量</div>
+      ${field("lcLevel", "层号", loc.level)}${field("lcBin", "格号", loc.bin)}${field("lcCap", "最大容量", loc.capacity)}
+      ${field("lcUnit", "容量单位", loc.unit || "件")}${field("lcKg", "最大承重", loc.maxKg)}${field("lcSeq", "拣货顺序", loc.pickSeq)}
+      <div class="section-title">存放规则</div>
+      ${select("lcMixSku", "允许混放SKU", loc.mixSku ? "是" : "否", ["是", "否"])}
+      ${select("lcMixBatch", "允许混放批次", loc.mixBatch ? "是" : "否", ["是", "否"])}
+      ${kit().switchField("lcStatus", enabledOn(loc.status || "启用"))}
+    </div>`,
+      footer: `<button class="btn secondary" type="button" id="mdCancel">取消</button><button class="btn" type="button" id="lcSave">保存</button>`
+    }) : "";
+    const batch = uiState.locBatch ? kit().modal({
+      maskId: "appModalMask", size: "wide", kind: "form", title: "批量生成库位",
+      body: `<div class="form-grid">
+      ${select("btZone", "所属库区", uiState.locZone || uiState.stZone || (s.zones[0] && s.zones[0].code), s.zones.map((z) => ({ value: z.code, label: z.code + " " + z.name })), true)}
+      ${field("btShelfFrom", "货架起始", "03", true)}${field("btShelfTo", "货架结束", "03", true)}
+      ${field("btLevelFrom", "层起始", "A", true)}${field("btLevelTo", "层结束", "B", true)}
+      ${field("btBinFrom", "格起始", "1", true)}${field("btBinTo", "格结束", "2", true)}
+      ${select("btType", "库位类型", "整箱位", s.locTypes || [])}${field("btCap", "容量", "20")}${field("btSeq", "拣货顺序起始", "10")}
+    </div>
+    ${uiState.locPreview ? ui().table(["库位编码", "货架", "层", "格", "结果"], uiState.locPreview.map((r) => `<tr><td>${esc(r.code)}</td><td>${esc(r.shelf)}</td><td>${esc(r.level)}</td><td>${esc(r.bin)}</td><td>${r.exists ? "已存在" : "可创建"}</td></tr>`)) : ""}`,
+      footer: `<button class="btn secondary" type="button" id="mdCancel">取消</button><button class="btn secondary" type="button" id="btPreview">预览编码</button><button class="btn" type="button" id="btCreate">确认生成</button>`
+    }) : "";
+    const importer = uiState.form && uiState.form.kind === "locImport" ? kit().modal({
+      maskId: "appModalMask", size: "import", kind: "import", title: "导入库位",
+      body: `<div class="modal-section"><h3>下载导入模板</h3><p class="muted">库位导入模板，CSV 格式。列：库位编码、名称、库区编码、类型、货架、层、格、容量、单位、承重、拣货顺序、混放SKU、混放批次。</p><button class="btn secondary" type="button" id="lcTpl">下载模板</button></div>
+      <div class="modal-section"><h3>文件上传</h3><input id="lcFile" type="file" accept=".csv,.txt,.xls" /><textarea id="lcImportText" class="full" rows="5">${esc(uiState.locImport)}</textarea></div>
+      <div class="modal-section"><h3>导入规则</h3><ul class="muted"><li>导入数据需要经过校验。</li><li>同一仓库内库位编码必须唯一。</li><li>失败行会提示原因，不影响已成功写入的数据。</li></ul></div>`,
+      footer: `<button class="btn secondary" type="button" id="mdCancel">取消</button><button class="btn" type="button" id="lcImportGo">确认导入</button>`
+    }) : "";
+    const printBox = uiState.locPrintPreview ? kit().modal({
+      maskId: "appModalMask", size: "wide", kind: "detail", title: "库位标签预览",
+      body: `<div class="label-grid" id="printBox">${uiState.locPrint.map((code) => {
+      const l = s.locations.find((x) => x.code === code);
+      return `<article class="loc-label"><div>${esc(l.wh)}</div><div>${esc(l.zone)}</div><b>${esc(l.code)}</b><div class="barcode">${esc(l.code)}</div></article>`;
+    }).join("")}</div>`,
+      footer: `<button class="btn secondary" type="button" id="mdCloseView">关闭</button><button class="btn" type="button" id="lcPrintGo">打印</button>`
+    }) : "";
+    const view = uiState.locView ? s.locations.find((l) => l.code === uiState.locView) : null;
+    const detail = view ? kit().modal({
+      maskId: "appModalMask", size: "detail", kind: "detail", title: "库位详情",
+      body: `<div class="modal-section"><h3>基础信息</h3><div class="kv-grid">
+        ${kvItem("库位编码", esc(view.code))}${kvItem("库位名称", esc(view.name || view.code))}${kvItem("所属仓库", esc(view.wh))}
+        ${kvItem("所属库区", esc(view.zone))}${kvItem("类型", esc(view.type))}${kvItem("状态", statusTag(view.status || "启用"))}
+        ${kvItem("容量", view.capacity + " " + (view.unit || ""))}${kvItem("当前占用", String(WMS_MASTER.stockAtCell(s, view.code)))}
+        ${kvItem("拣货顺序", String(view.pickSeq || "—"))}${kvItem("最大承重", String(view.maxKg || "—"))}
+      </div></div>
+      <div class="modal-section"><h3>库存明细</h3>${ui().table(["SKU", "批次", "数量", "状态"], s.inventory.filter((r) => r.cell === view.code).map((r) => `<tr><td>${esc(r.sku)}</td><td>${esc(r.batch)}</td><td class="num">${r.qty}</td><td>${esc(r.status)}</td></tr>`))}</div>`,
+      footer: `<button class="btn secondary" type="button" id="mdCloseView">关闭</button><button class="btn" type="button" id="lcDetailEdit">编辑</button>`
+    }) : "";
+    return form || batch || importer || printBox || detail;
+  }
+
   function structPage() {
     const s = state();
     const wh = uiState.stWh || (s.warehouses[0] && s.warehouses[0].code) || "";
     const zones = s.zones.filter((z) => z.wh === wh);
     const zone = uiState.stZone || (zones[0] && zones[0].code) || "";
     const zoneRow = zones.find((z) => z.code === zone) || null;
+    const zoneOff = !!(zoneRow && zoneRow.status === "停用");
     const locs = s.locations.filter((l) => l.wh === wh && (!zone || l.zone === zone));
+    const validCodes = new Set(locs.map((l) => l.code));
+    uiState.locPrint = uiState.locPrint.filter((code) => validCodes.has(code));
+    const pageSelected = locs.filter((l) => uiState.locPrint.includes(l.code)).length;
+    const allPage = locs.length > 0 && pageSelected === locs.length;
     const cards = zones.map((z) => {
       const st = z.status || "启用";
       const purpose = String(z.desc || "").replace(/，归属.+$/, "").trim() || z.typeName || z.type || "";
@@ -372,7 +464,9 @@
         <span class="struct-zone-meta" title="${esc(meta)}">${esc(meta)}</span>
       </button>`;
     }).join("");
-    return head("WMS-0311", `
+    const batchHint = uiState.locPrint.length ? `<span class="muted">已选 ${uiState.locPrint.length} 条</span><button class="btn secondary" type="button" id="lcClearPick">取消选择</button>` : "";
+    const writeActions = zoneOff ? "" : `<button class="btn secondary" type="button" id="lcImport">导入</button><button class="btn secondary" type="button" id="lcBatch">批量生成</button><button class="btn" type="button" id="lcNew">新增</button>`;
+    return head("WMS-0303", `
       <div class="list-card"><div class="tabs">${s.warehouses.map((w) => `<button type="button" class="tab ${wh === w.code ? "active" : ""}" data-stwh="${esc(w.code)}">${esc(w.name)}</button>`).join("")}</div></div>
       <div class="struct-grid block-gap">
         <section class="struct-side">
@@ -385,12 +479,13 @@
         <section class="list-card struct-main">
           <div class="struct-side-hd">
             <div class="struct-side-title"><h2>库位</h2><span>${locs.length}个</span></div>
+            <div class="struct-main-actions">${batchHint}<button class="btn secondary" type="button" id="lcPrint">打印</button><button class="btn secondary" type="button" id="lcExport">导出</button>${writeActions}</div>
           </div>
-          ${zoneRow && zoneRow.status === "停用" ? `<p class="struct-off-note">该库区已停用，仅可查看库位信息。</p>` : ""}
-          <div class="table-wrap"><table><thead><tr>${["库位编码", "名称", "类型", "容量", "拣货顺序", "状态"].map((h) => `<th>${h}</th>`).join("")}</tr></thead>
-          <tbody>${locs.map((l) => `<tr><td>${esc(l.code)}</td><td>${esc(l.name || l.code)}</td><td>${esc(l.type || l.locType || "—")}</td><td class="num">${l.capacity || "—"}</td><td class="num">${l.pickSeq || "—"}</td><td>${statusTag(l.status || "启用")}</td></tr>`).join("") || `<tr><td colspan="6">${ui().emptyHtml("没有库位", "当前库区还没有库位。")}</td></tr>`}</tbody></table></div>
+          ${zoneOff ? `<p class="struct-off-note">该库区已停用，仅可查看库位信息。</p>` : ""}
+          <div class="table-wrap"><table><thead><tr><th class="col-check">${kit().check({ id: "lcPickAll", checked: allPage, label: "全选当前库区" })}</th>${["库位编码", "名称", "类型", "容量", "拣货顺序", "状态", "操作"].map((h) => `<th>${h}</th>`).join("")}</tr></thead>
+          <tbody>${locs.map((l) => `<tr class="${uiState.locPrint.includes(l.code) ? "is-selected" : ""}"><td class="col-check">${kit().check({ checked: uiState.locPrint.includes(l.code), label: "选择 " + l.code, attrs: `data-loc-pick="${esc(l.code)}"` })}</td><td>${esc(l.code)}</td><td>${esc(l.name || l.code)}</td><td>${esc(l.type || l.locType || "—")}</td><td class="num">${l.capacity || "—"}</td><td class="num">${l.pickSeq || "—"}</td><td>${statusTag(l.status || "启用")}</td><td>${kit().ops([linkBtn("详情", `data-lc-view="${esc(l.code)}"`), linkBtn("编辑", `data-lc-edit="${esc(l.code)}"`), linkBtn("删除", `data-ask-confirm="lc:${esc(l.code)}"`, true)])}</td></tr>`).join("") || `<tr><td colspan="8">${ui().emptyHtml("没有库位", "当前库区还没有库位。")}</td></tr>`}</tbody></table></div>
         </section>
-      </div>${pageModals(zoneFormModal())}`);
+      </div>${pageModals(zoneFormModal() || locModalHtml())}`);
   }
 
   function materialPage() {
@@ -409,8 +504,8 @@
       maskId: "appModalMask", size: "form", kind: "form", title: editing.isNew ? "新增包材" : "编辑包材",
       body: `<div class="form-grid">
       <div class="section-title">基础信息</div>
-      ${field("mtCode", "包材编码", m.code, true, editing.isNew ? "" : "disabled")}${field("mtName", "包材名称", m.name, true)}${select("mtCat", "包材分类", m.category, s.matCategories || [], true)}
-      ${field("mtSpec", "包材规格", m.spec)}${kit().switchField("mtStatus", enabledOn(m.status || "启用"))}
+      ${field("mtCode", "包材编码", m.code, true, editing.isNew ? "" : "disabled")}${field("mtName", "包材名称", m.name, true, "span-2")}
+      ${select("mtCat", "包材分类", m.category, s.matCategories || [], true)}${field("mtSpec", "包材规格", m.spec)}${kit().switchField("mtStatus", enabledOn(m.status || "启用"))}
       ${field("mtDesc", "包材描述", m.desc)}
       <div class="section-title">尺寸与重量</div>
       ${field("mtInL", "内部长度mm", m.inL, true)}${field("mtInW", "内部宽度mm", m.inW, true)}${field("mtInH", "内部高度mm", m.inH, true)}
@@ -625,8 +720,8 @@
     const r = uiState.mixResult;
     return kit().modal({
       maskId: "appModalMask", size: "wide", kind: "form", title: "混装计算",
-      body: `<label class="stack"><span class="lbl">型号与数量，每行一个</span><textarea id="mixText" class="full" rows="4">${esc(uiState.mixText)}</textarea></label>
-        ${r ? `<div class="kv-grid"><div><span>建议外箱</span><b>${r.cartons}</b></div><div><span>总重量</span><b>${r.weight} g</b></div><div><span>总 Wh</span><b>${r.wh}</b></div><div><span>利用率</span><b>${r.util}%</b></div><div><span>外箱尺寸</span><b>${r.box.outL}×${r.box.outW}×${r.box.outH}</b></div></div><p class="note">${esc(r.note)}</p>${ui().table(["SKU", "数量", "方案"], r.lines.map((l) => `<tr><td>${esc(l.sku)}</td><td class="num">${l.qty}</td><td>${esc(l.scheme ? l.scheme.id : "无生效方案")}</td></tr>`))}` : `<p class="muted">按多型号数量计算建议外箱数和装箱明细。</p>`}`,
+      body: `<label class="stack"><span class="lbl">SKU与数量，每行一个</span><textarea id="mixText" class="full" rows="4">${esc(uiState.mixText)}</textarea></label>
+        ${r ? `<div class="kv-grid"><div><span>建议外箱</span><b>${r.cartons}</b></div><div><span>总重量</span><b>${r.weight} g</b></div><div><span>总 Wh</span><b>${r.wh}</b></div><div><span>利用率</span><b>${r.util}%</b></div><div><span>外箱尺寸</span><b>${r.box.outL}×${r.box.outW}×${r.box.outH}</b></div></div><p class="note">${esc(r.note)}</p>${ui().table(["SKU", "数量", "方案"], r.lines.map((l) => `<tr><td>${esc(l.sku)}</td><td class="num">${l.qty}</td><td>${esc(l.scheme ? l.scheme.id : "无生效方案")}</td></tr>`))}` : `<p class="muted">按多SKU数量计算建议外箱数和装箱明细。</p>`}`,
       footer: `<button class="btn secondary" type="button" id="mdCancel">关闭</button><button class="btn" type="button" id="mixGo">计算混装</button>`
     });
   }
@@ -658,17 +753,8 @@
     });
   }
 
-  function schemePage() {
-    applySchemeHash();
+  function schemeModals() {
     const s = state();
-    const list = s.schemes.filter((row) => {
-      if (uiState.schQ && !(row.id + row.sku + (row.name || "")).toLowerCase().includes(uiState.schQ.toLowerCase())) return false;
-      if (uiState.schSku && row.sku !== uiState.schSku) return false;
-      if (uiState.schStatus && row.status !== uiState.schStatus) return false;
-      return true;
-    });
-    const info = pageSlice(list, uiState.schPage);
-    uiState.schPage = info.page;
     const editing = uiState.form && uiState.form.kind === "sch" ? uiState.form : null;
     const sch = editing ? editing.data : null;
     const mats = (cat, level) => s.materials.filter((m) => m.category === cat || m.level === level);
@@ -682,16 +768,17 @@
       maskId: "appModalMask", size: "wide", kind: "form", title: editing.isNew ? "新增包装方案" : "编辑包装方案",
       body: `<div class="form-grid">
       <div class="section-title">基础信息</div>
-      ${field("scId", "方案编码", sch.id, true, editing.isNew ? "" : "disabled")}${field("scName", "方案名称", sch.name, true)}${select("scType", "方案类型", sch.type, ["标准包装", "OEM包装"])}
-      ${select("scSku", "关联SKU", sch.sku, s.products.map((p) => ({ value: p.sku, label: p.sku + " " + p.name })), true)}
+      ${field("scId", "方案编码", sch.id, true, editing.isNew ? "" : "disabled")}${field("scName", "方案名称", sch.name, true, "span-2")}
+      ${select("scSku", "关联SKU", sch.sku, s.products.map((p) => ({ value: p.sku, label: p.sku + " " + p.name })), true, "span-2")}
+      ${select("scType", "方案类型", sch.type, ["标准包装", "OEM包装"])}
       ${field("scCustomer", "适用客户", sch.customer)}${select("scChannel", "适用渠道", sch.channel, ["默认", "B2B", "B2D", "FBA"])}${select("scDefault", "默认方案", sch.isDefault ? "是" : "否", ["是", "否"])}
       <div class="section-title">包装层级</div>
-      ${select("scLiner", "内衬/胶盘", sch.liner || "", [{ value: "", label: "不使用" }].concat(mats("内衬/胶盘", "L0").map((m) => ({ value: m.code, label: m.code + " " + m.name }))))}
-      ${select("scL1", "产品包装盒", sch.l1, mats("产品包装盒", "L1").map((m) => ({ value: m.code, label: m.code + " " + m.name + (m.status === "停用" ? "（停用）" : "") })), true)}
+      ${select("scLiner", "内衬/胶盘", sch.liner || "", [{ value: "", label: "不使用" }].concat(mats("内衬/胶盘", "L0").map((m) => ({ value: m.code, label: m.code + " " + m.name }))), false, "span-2")}
+      ${select("scL1", "产品包装盒", sch.l1, mats("产品包装盒", "L1").map((m) => ({ value: m.code, label: m.code + " " + m.name + (m.status === "停用" ? "（停用）" : "") })), true, "span-2")}
       ${field("scA", "产品盒装电池数", sch.qtyA, true)}
-      ${select("scL2", "小包装盒", sch.l2, mats("小包装盒", "L2").map((m) => ({ value: m.code, label: m.code + " " + m.name })), true)}
+      ${select("scL2", "小包装盒", sch.l2, mats("小包装盒", "L2").map((m) => ({ value: m.code, label: m.code + " " + m.name })), true, "span-2")}
       ${field("scB", "小盒装产品盒数", sch.n, true)}
-      ${select("scL3", "大外箱", sch.l3, mats("大外箱", "L3").map((m) => ({ value: m.code, label: m.code + " " + m.name })), true)}
+      ${select("scL3", "大外箱", sch.l3, mats("大外箱", "L3").map((m) => ({ value: m.code, label: m.code + " " + m.name })), true, "span-2")}
       ${field("scC", "外箱装小盒数", sch.m, true)}
       ${field("scRemark", "备注", sch.remark)}
       ${canToggle ? kit().switchField("scStatus", sch.status !== "已停用") : `<div><span class="lbl">状态</span><div>${statusTag(sch.status || "草稿")}</div></div>`}
@@ -717,11 +804,26 @@
         footer: `${view.status === "待审核" ? `<button class="btn secondary" type="button" data-sc-reject="${esc(view.id)}">审核驳回</button><button class="btn" type="button" data-sc-pass="${esc(view.id)}">审核通过</button>` : `<button class="btn secondary" type="button" id="mdCloseView">关闭</button><button class="btn" type="button" id="scDetailEdit">编辑</button>`}`
       });
     }
+    return (form || detail) + schemeImportModal() + schemeToolModal();
+  }
+
+  function schemePage() {
+    applySchemeHash();
+    const s = state();
+    const list = s.schemes.filter((row) => {
+      if (uiState.schQ && !(row.id + row.sku + (row.name || "")).toLowerCase().includes(uiState.schQ.toLowerCase())) return false;
+      if (uiState.schSku && row.sku !== uiState.schSku) return false;
+      if (uiState.schStatus && row.status !== uiState.schStatus) return false;
+      return true;
+    });
+    const info = pageSlice(list, uiState.schPage);
+    uiState.schPage = info.page;
     const rows = info.rows.map((row) => {
       let per = "—";
       try { per = WMS_MASTER.schemeCalc(s, row).perBox; } catch (e) {}
       const actions = [linkBtn("详情", `data-sc-view="${esc(row.id)}"`), linkBtn("编辑", `data-sc-edit="${esc(row.id)}"`), linkBtn("复制", `data-sc-copy="${esc(row.id)}"`)];
       if (row.status === "草稿") actions.push(linkBtn("提交审核", `data-sc-submit="${esc(row.id)}"`));
+      actions.push(linkBtn("删除", `data-ask-confirm="sc:${esc(row.id)}"`, true));
       return `<tr><td>${esc(row.id)}</td><td>${esc(row.sku)}</td><td>${esc(row.customer)}</td><td>${esc(row.channel)}</td><td class="num">${per}</td><td class="num">${row.version}</td><td>${statusTag(row.status)}</td>
         <td>${kit().ops(actions)}</td></tr>`;
     });
@@ -734,7 +836,146 @@
       <div class="toolbar list-actions"><button class="btn secondary" type="button" id="scExport">导出</button><button class="btn secondary" type="button" id="schImportOpen">导入</button><button class="btn secondary" type="button" id="scRecommend">智能推荐</button><button class="btn secondary" type="button" id="scQuery">包装查询</button><button class="btn secondary" type="button" id="scMix">混装计算</button><button class="btn" type="button" id="scNew">新增</button></div>
       <div class="table-wrap"><table><thead><tr>${["方案", "SKU", "客户", "渠道", "每箱数量", "版本", "状态", "操作"].map((h) => `<th>${h}</th>`).join("")}</tr></thead><tbody>${rows.join("") || `<tr><td colspan="8">${ui().emptyHtml("没有包装方案", "调整筛选或新增方案。")}</td></tr>`}</tbody></table></div>
       ${pager("sch", info)}</div>`;
-    return head("WMS-0402", `<p class="note">包装结构按产品包装、外包装、运输箱三级维护。方案与 SKU 关联，匹配时同时考虑发货数量和包装规格。</p>${listHtml}${pageModals((form || detail) + schemeImportModal() + schemeToolModal())}`);
+    return head("WMS-0402", `<p class="note">包装结构按产品包装、外包装、运输箱三级维护。方案与 SKU 关联，匹配时同时考虑发货数量和包装规格。</p>${listHtml}${pageModals(schemeModals())}`);
+  }
+
+  function bomLabelOf(product, scheme) {
+    if (scheme && scheme.customer && scheme.customer !== "通用") return "OEM·" + scheme.customer;
+    return product && product.oem ? "OEM" : "CS标品";
+  }
+  function bomMat(s, code) {
+    return (s.materials || []).find((m) => m.code === code) || { code: code || "—", name: "—", ppwr: "—", l: 0, w: 0, h: 0 };
+  }
+  function bomNest(sch) {
+    const n = Math.min(Number(sch.n) || 0, 10);
+    const m = Math.min(Number(sch.m) || 0, 6);
+    const boxes = [];
+    for (let i = 0; i < m; i++) {
+      const x = 16 + (i % 3) * 112;
+      const y = 34 + Math.floor(i / 3) * 64;
+      let cells = "";
+      for (let k = 0; k < n; k++) {
+        cells += `<rect x="${22 + (i % 3) * 112 + (k % 5) * 19}" y="${50 + Math.floor(i / 3) * 64 + Math.floor(k / 5) * 18}" width="15" height="14" rx="2" fill="var(--brand-hl)" stroke="var(--layer-1)"/>`;
+      }
+      boxes.push(`<rect x="${x}" y="${y}" width="104" height="56" rx="6" fill="var(--surface)" stroke="var(--layer-2)" stroke-width="1.5"/>${cells}<text x="${x + 6}" y="${y + 12}" font-size="9" fill="var(--brand)">L2 ${esc(sch.l2)}×${esc(sch.n)}</text>`);
+    }
+    return `<svg class="scan-nest bom-nest" viewBox="0 0 360 170" role="img" aria-label="三层包装示意">
+      <rect x="4" y="4" width="352" height="162" rx="10" fill="var(--brand-hl)" stroke="var(--brand)" stroke-width="2"/>
+      <text x="16" y="24" font-size="12" font-weight="700" fill="var(--brand)">L3 大外箱 ${esc(sch.l3)} · ${esc(sch.m)} 小盒</text>
+      ${boxes.join("")}
+    </svg>`;
+  }
+  function bomDgText(s, sku) {
+    const p = (s.products || []).find((x) => x.sku === sku);
+    if (!p || !p.un) return "非危险品 · 普货";
+    try { return WMS_OPS.dgCheck(s, sku).note; } catch (err) { return err.message; }
+  }
+  function bomFiltered(s) {
+    return (s.schemes || []).filter((row) => {
+      const p = (s.products || []).find((x) => x.sku === row.sku);
+      const label = bomLabelOf(p, row);
+      if (uiState.bomQ && !(row.sku + row.id + (row.name || "")).toLowerCase().includes(uiState.bomQ.toLowerCase())) return false;
+      if (uiState.bomLabel === "CS标品" && label !== "CS标品") return false;
+      if (uiState.bomLabel === "OEM" && label.indexOf("OEM") !== 0) return false;
+      if (uiState.bomChannel && row.channel !== uiState.bomChannel) return false;
+      if (uiState.bomStatus && row.status !== uiState.bomStatus) return false;
+      return true;
+    });
+  }
+  function bomPanel(s, row) {
+    if (!row) return `<div class="list-card block-gap"><div class="bom-empty">${ui().emptyHtml("请选择一条包装方案", "点击上方列表中的SKU，查看三层包装BOM。")}</div></div>`;
+    const p = (s.products || []).find((x) => x.sku === row.sku);
+    const l1 = bomMat(s, row.l1);
+    const l2 = bomMat(s, row.l2);
+    const l3 = bomMat(s, row.l3);
+    let calc = { perBox: "—", grossG: "—", size: "—", wh: "—" };
+    try { calc = WMS_MASTER.schemeCalc(s, row); } catch (err) { calc.size = err.message; }
+    const grossKg = calc.grossG === "—" ? "—" : (Number(calc.grossG) / 1000).toFixed(2);
+    return `<div class="list-card block-gap bom-card">
+      <div class="bom-hd">
+        <h2>编辑方案 · <span class="mono">${esc(row.sku)}</span>（${esc(bomLabelOf(p, row))}）</h2>
+        <div class="bom-hd-actions">
+          <button class="btn secondary" type="button" data-sc-view="${esc(row.id)}">详情</button>
+          ${row.status === "草稿" ? `<button class="btn secondary" type="button" data-sc-submit="${esc(row.id)}">提交审核</button>` : ""}
+          <button class="btn secondary" type="button" id="bomQuery">包装查询</button>
+          <button class="btn" type="button" data-sc-edit="${esc(row.id)}">编辑</button>
+        </div>
+      </div>
+      <div class="bom-grid">
+        <div class="bom-layers">
+          <article class="bom-layer">
+            <div class="lv">① 产品包装盒（${esc(row.qtyA || 1)}块/盒）</div>
+            <div class="code mono">${esc(row.l1)}</div>
+            <div>${esc(l1.name)}</div>
+            <div class="muted">${esc([l1.inL || l1.l, l1.inW || l1.w, l1.inH || l1.h].join("×"))} mm${row.liner ? " · 内衬 " + esc(row.liner) : ""}</div>
+          </article>
+          <article class="bom-layer">
+            <div class="lv">② 小包装盒 · 每盒产品盒数 N</div>
+            <div class="bom-layer-row"><div><div class="code mono">${esc(row.l2)}</div><div>${esc(l2.name)}</div></div><b class="num">${esc(row.n)}</b></div>
+            <div class="muted">${esc([l2.inL || l2.l, l2.inW || l2.w, l2.inH || l2.h].join("×"))} mm · 每小盒 ${esc(row.n)} 个产品盒</div>
+          </article>
+          <article class="bom-layer">
+            <div class="lv">③ 大外箱 · 每箱小盒数 M</div>
+            <div class="bom-layer-row"><div><div class="code mono">${esc(row.l3)}</div><div>${esc(l3.name)}</div></div><b class="num">${esc(row.m)}</b></div>
+            <div class="muted">${esc(calc.size)} mm · 适用渠道 ${esc(row.channel || "默认")}</div>
+          </article>
+        </div>
+        <div class="bom-side">
+          ${bomNest(row)}
+          <div class="kv-grid">
+            ${kvItem("每箱电池数", calc.perBox + " 块")}
+            ${kvItem("整箱毛重", grossKg + " kg")}
+            ${kvItem("外箱尺寸", esc(calc.size) + " mm")}
+            ${kvItem("整箱 Wh", String(calc.wh))}
+            ${kvItem("DG判定", esc(bomDgText(s, row.sku)))}
+            ${kvItem("PPWR包材", esc(l3.ppwr || l3.material || "可回收纸包装"))}
+          </div>
+        </div>
+      </div>
+    </div>`;
+  }
+  function bomPage() {
+    const s = state();
+    const list = bomFiltered(s);
+    const info = pageSlice(list, uiState.bomPage);
+    uiState.bomPage = info.page;
+    if (!list.some((row) => row.id === uiState.bomSel)) uiState.bomSel = (list[0] && list[0].id) || "";
+    const selected = list.find((row) => row.id === uiState.bomSel) || null;
+    const covered = (s.products || []).filter((p) => (s.schemes || []).some((sch) => sch.sku === p.sku && (sch.status === "已生效" || sch.status === "已审核"))).length;
+    const total = (s.products || []).length;
+    const rate = total ? ((covered / total) * 100).toFixed(1) : "0.0";
+    const rows = info.rows.map((row) => {
+      const p = (s.products || []).find((x) => x.sku === row.sku);
+      let per = "—";
+      let gross = "—";
+      try {
+        const calc = WMS_MASTER.schemeCalc(s, row);
+        per = calc.perBox;
+        gross = (calc.grossG / 1000).toFixed(2);
+      } catch (e) {}
+      const actions = [linkBtn("详情", `data-sc-view="${esc(row.id)}"`), linkBtn("编辑", `data-sc-edit="${esc(row.id)}"`)];
+      if (row.status === "草稿") actions.push(linkBtn("提交审核", `data-sc-submit="${esc(row.id)}"`));
+      actions.push(linkBtn("删除", `data-ask-confirm="sc:${esc(row.id)}"`, true));
+      return `<tr class="${row.id === uiState.bomSel ? "is-selected" : ""}" data-bom="${esc(row.id)}">
+        <td class="mono">${esc(row.sku)}</td><td>${esc(bomLabelOf(p, row))}</td><td>${esc(row.channel || "默认")}</td>
+        <td class="mono">${esc(row.l1)}</td><td class="mono">${esc(row.l2)}×${esc(row.n)}</td><td class="mono">${esc(row.l3)}×${esc(row.m)}</td>
+        <td class="num">${per}</td><td class="num">${gross}</td><td>${statusTag(row.status)}</td><td class="num">v${esc(row.version)}</td>
+        <td>${kit().ops(actions)}</td></tr>`;
+    });
+    return head("WMS-0409", `<div class="list-card">
+      <div class="toolbar">
+        <input id="bomQ" class="filter-key" placeholder="SKU/系列" value="${esc(uiState.bomQ)}" />
+        <select id="bomLabelQ"><option value="">客户标</option>${["CS标品", "OEM"].map((t) => `<option ${uiState.bomLabel === t ? "selected" : ""}>${t}</option>`).join("")}</select>
+        <select id="bomChannelQ"><option value="">渠道</option>${["默认", "B2B", "B2D", "FBA"].map((t) => `<option ${uiState.bomChannel === t ? "selected" : ""}>${t}</option>`).join("")}</select>
+        <select id="bomStatusQ"><option value="">方案状态</option>${["草稿", "待审核", "已生效", "已停用"].map((t) => `<option ${uiState.bomStatus === t ? "selected" : ""}>${t}</option>`).join("")}</select>
+        <button class="btn" type="button" id="bomFilter">查询</button><button class="btn secondary" type="button" id="bomReset">重置</button>
+      </div>
+      <div class="toolbar list-actions"><span class="muted">覆盖率 ${covered} / ${total} = ${rate}%</span><button class="btn secondary" type="button" id="scExport">导出</button><button class="btn secondary" type="button" id="schImportOpen">导入/审核</button><button class="btn secondary" type="button" id="scNew">新增</button><button class="btn" type="button" id="scRecommend">批量智能推荐</button></div>
+      <div class="table-wrap"><table><thead><tr>${["SKU", "客户标", "渠道", "产品盒", "小盒×N", "外箱×M", "每箱块数", "毛重kg", "状态", "版本", "操作"].map((h) => `<th>${h}</th>`).join("")}</tr></thead>
+        <tbody>${rows.join("") || `<tr><td colspan="11">${ui().emptyHtml("没有包装方案", "调整筛选或新增方案。")}</td></tr>`}</tbody></table></div>
+      ${pager("bom", info)}</div>
+      ${bomPanel(s, selected)}
+      ${pageModals(schemeModals())}`);
   }
 
   function closeForms() {
@@ -793,7 +1034,7 @@
   }
 
   function bind(ctx) {
-    if (!/^#\/f\/WMS-03|^#\/f\/WMS-040[12]|^#\/f\/WMS-27/.test(location.hash || "")) return;
+    if (!/^#\/f\/WMS-03|^#\/f\/WMS-040|^#\/f\/WMS-27/.test(location.hash || "")) return;
     const rerender = () => ctx.render();
     document.querySelectorAll("[data-page]").forEach((btn) => {
       btn.onclick = () => {
@@ -804,6 +1045,7 @@
         if (kind === "loc") uiState.locPage += dir;
         if (kind === "mat") uiState.matPage += dir;
         if (kind === "sch") uiState.schPage += dir;
+        if (kind === "bom") uiState.bomPage += dir;
         rerender();
       };
     });
@@ -815,6 +1057,22 @@
     click("whFilter", () => { uiState.whQ = val("whQ"); uiState.whType = val("whTypeQ"); uiState.whCountry = val("whCountryQ"); uiState.whStatus = val("whStatusQ"); uiState.whPage = 1; rerender(); });
     click("whReset", () => { uiState.whQ = uiState.whType = uiState.whCountry = uiState.whStatus = ""; uiState.whPage = 1; rerender(); });
     click("whNew", () => openNew(() => { uiState.form = { kind: "wh", isNew: true, data: { code: "", name: "", type: "成品仓", country: "CN", province: "", city: "", address: "", zip: "", contact: "", phone: "", tz: "Asia/Shanghai", attr: "国内仓", pmc: false, defaultShip: false, status: "启用", remark: "" } }; }));
+    click("whExport", () => download("仓库档案.csv", [["仓库编码", "名称", "类型", "国家", "城市", "时区", "属性", "状态"]].concat(state().warehouses.map((w) => [w.code, w.name, w.type, w.country, w.city, w.tz, w.attr, w.status || "启用"]))));
+    click("whImport", () => openNew(() => { uiState.importText = ""; uiState.form = { kind: "whImport" }; }));
+    click("whTpl", () => download("仓库导入模板.csv", [["仓库编码", "名称", "类型", "国家", "城市", "时区", "属性"], ["WH999", "示例仓", "成品仓", "CN", "深圳", "Asia/Shanghai", "国内仓"]]));
+    const whFile = document.getElementById("whFile");
+    if (whFile) whFile.onchange = () => readFile(whFile, (text) => { uiState.importText = text; rerender(); });
+    click("whImportGo", () => ctx.run(() => {
+      const lines = (val("whImportText") || uiState.importText).split(/\r?\n/).filter(Boolean);
+      let ok = 0; const fails = [];
+      lines.slice(1).forEach((line, i) => {
+        const c = line.split(/,|\t/).map((s) => s.replace(/^"|"$/g, "").trim());
+        try { WMS_MASTER.saveWarehouse(state(), { code: c[0], name: c[1], type: c[2] || "成品仓", country: c[3] || "CN", city: c[4] || "", tz: c[5] || "Asia/Shanghai", attr: c[6] || "国内仓", status: "启用" }, true); ok += 1; }
+        catch (err) { fails.push("第" + (i + 2) + "行 " + err.message); }
+      });
+      if (fails.length) throw new Error("成功 " + ok + "，失败 " + fails.length + "：" + fails.join("；"));
+      closeForms();
+    }, "仓库导入完成"));
     document.querySelectorAll("[data-wh-edit]").forEach((btn) => { btn.onclick = () => openNew(() => { uiState.form = { kind: "wh", isNew: false, data: Object.assign({}, state().warehouses.find((w) => w.code === btn.dataset.whEdit)) }; }); });
     document.querySelectorAll("[data-wh-view]").forEach((btn) => { btn.onclick = () => { rememberScroll(); closeForms(); uiState.whView = btn.dataset.whView; rerender(); }; });
     click("whDetailEdit", () => {
@@ -840,6 +1098,22 @@
     click("znFilter", () => { uiState.zoneQ = val("znQ"); uiState.zoneWh = val("znWhQ"); uiState.zoneType = val("znTypeQ"); uiState.zoneStatus = val("znStatusQ"); uiState.zonePage = 1; rerender(); });
     click("znReset", () => { uiState.zoneQ = uiState.zoneWh = uiState.zoneType = uiState.zoneStatus = ""; uiState.zonePage = 1; rerender(); });
     click("znNew", () => openNew(() => { uiState.form = { kind: "zone", isNew: true, data: { code: "", name: "", wh: state().currentWh, type: "存储区", desc: "", mixSku: true, mixBatch: true, temp: "常温", humidity: "常规", status: "启用", remark: "" } }; }));
+    click("znExport", () => download("库区档案.csv", [["库区编码", "名称", "仓库", "类型", "混放SKU", "混放批次", "状态"]].concat(state().zones.map((z) => [z.code, z.name, z.wh, z.typeName || z.type, z.mixSku ? "是" : "否", z.mixBatch ? "是" : "否", z.status || "启用"]))));
+    click("znImport", () => openNew(() => { uiState.importText = ""; uiState.form = { kind: "znImport" }; }));
+    click("znTpl", () => download("库区导入模板.csv", [["库区编码", "名称", "仓库编码", "类型", "混放SKU", "混放批次"], ["TMP", "临时区", "WH755", "存储区", "是", "是"]]));
+    const znFile = document.getElementById("znFile");
+    if (znFile) znFile.onchange = () => readFile(znFile, (text) => { uiState.importText = text; rerender(); });
+    click("znImportGo", () => ctx.run(() => {
+      const lines = (val("znImportText") || uiState.importText).split(/\r?\n/).filter(Boolean);
+      let ok = 0; const fails = [];
+      lines.slice(1).forEach((line, i) => {
+        const c = line.split(/,|\t/).map((s) => s.replace(/^"|"$/g, "").trim());
+        try { WMS_MASTER.saveZone(state(), { code: c[0], name: c[1], wh: c[2], type: c[3] || "存储区", mixSku: c[4] !== "否", mixBatch: c[5] !== "否", status: "启用" }, true); ok += 1; }
+        catch (err) { fails.push("第" + (i + 2) + "行 " + err.message); }
+      });
+      if (fails.length) throw new Error("成功 " + ok + "，失败 " + fails.length + "：" + fails.join("；"));
+      closeForms();
+    }, "库区导入完成"));
     document.querySelectorAll("[data-zn-edit]").forEach((btn) => { btn.onclick = () => openNew(() => { const row = state().zones.find((z) => z.code === btn.dataset.znEdit); uiState.form = { kind: "zone", isNew: false, data: Object.assign({}, row) }; }); });
     document.querySelectorAll("[data-zn-view]").forEach((btn) => { btn.onclick = () => { rememberScroll(); closeForms(); uiState.zoneView = btn.dataset.znView; rerender(); }; });
     click("znDetailEdit", () => {
@@ -855,7 +1129,7 @@
       const prev = isNew ? "启用" : ((state().zones.find((z) => z.code === origin) || {}).status || "启用");
       const saved = WMS_MASTER.saveZone(state(), { origin, code: val("znCode") || origin, name: val("znName"), wh: val("znWh"), type: val("znType"), desc: val("znDesc"), mixSku: val("znMixSku") === "是", mixBatch: val("znMixBatch") === "是", temp: val("znTemp"), humidity: val("znHum"), status: isNew ? next : prev, remark: val("znRemark") }, isNew);
       if (!isNew) applyStatus(WMS_MASTER.setZoneStatus, saved || origin, next, prev);
-      if ((location.hash || "").indexOf("WMS-0311") >= 0 && saved) {
+      if ((location.hash || "").indexOf("WMS-0303") >= 0 && saved) {
         const row = state().zones.find((z) => z.code === saved);
         if (row) { uiState.stWh = row.wh; uiState.stZone = row.code; }
       }
@@ -872,7 +1146,11 @@
       const wh = uiState.stWh || (state().warehouses[0] && state().warehouses[0].code) || state().currentWh;
       uiState.form = { kind: "zone", isNew: true, data: { code: "", name: "", wh, type: "存储区", desc: "", mixSku: true, mixBatch: true, temp: "常温", humidity: "常规", status: "启用", remark: "" } };
     }));
-    click("lcNew", () => openNew(() => { const z = state().zones.find((x) => x.wh === state().currentWh) || state().zones[0]; uiState.form = { kind: "loc", isNew: true, data: { code: "", name: "", wh: z.wh, zone: z.code, type: "整箱位", shelf: "", level: "", bin: "", capacity: 20, unit: "件", maxKg: 500, pickSeq: 10, mixSku: true, mixBatch: true, status: "启用" } }; }));
+    click("lcNew", () => openNew(() => {
+      const s = state();
+      const z = s.zones.find((x) => x.code === uiState.stZone) || s.zones.find((x) => x.wh === (uiState.stWh || s.currentWh)) || s.zones[0];
+      uiState.form = { kind: "loc", isNew: true, data: { code: "", name: "", wh: z.wh, zone: z.code, type: "整箱位", shelf: "", level: "", bin: "", capacity: 20, unit: "件", maxKg: 500, pickSeq: 10, mixSku: true, mixBatch: true, status: "启用" } };
+    }));
     document.querySelectorAll("[data-lc-edit]").forEach((btn) => { btn.onclick = () => openNew(() => { uiState.form = { kind: "loc", isNew: false, data: Object.assign({}, state().locations.find((l) => l.code === btn.dataset.lcEdit)) }; }); });
     document.querySelectorAll("[data-lc-view]").forEach((btn) => { btn.onclick = () => { rememberScroll(); closeForms(); uiState.locView = btn.dataset.lcView; rerender(); }; });
     click("lcDetailEdit", () => {
@@ -889,11 +1167,15 @@
       const prev = isNew ? "启用" : ((state().locations.find((l) => l.code === origin) || {}).status || "启用");
       WMS_MASTER.saveLocation(state(), { origin, code: val("lcCode") || origin, name: val("lcName"), zone: z.code, type: val("lcType"), shelf: val("lcShelf"), level: val("lcLevel"), bin: val("lcBin"), capacity: val("lcCap"), unit: val("lcUnit"), maxKg: val("lcKg"), pickSeq: val("lcSeq"), mixSku: val("lcMixSku") === "是", mixBatch: val("lcMixBatch") === "是", status: isNew ? next : prev }, isNew);
       if (!isNew) applyStatus(WMS_MASTER.setLocationStatus, val("lcCode") || origin, next, prev);
+      if ((location.hash || "").indexOf("WMS-0303") >= 0) {
+        uiState.stWh = z.wh;
+        uiState.stZone = z.code;
+      }
       closeForms();
     }, "库位已保存"));
     const lcZone = document.getElementById("lcZone");
     if (lcZone) lcZone.onchange = () => { const z = state().zones.find((x) => x.code === lcZone.value); uiState.form.data.zone = z.code; uiState.form.data.wh = z.wh; rerender(); };
-    click("lcBatch", () => openNew(() => { uiState.locBatch = true; }));
+    click("lcBatch", () => openNew(() => { uiState.locZone = uiState.stZone || uiState.locZone; uiState.locBatch = true; }));
     click("btPreview", () => { try { uiState.locPreview = WMS_MASTER.previewBatch(state(), { zone: val("btZone"), shelfFrom: val("btShelfFrom"), shelfTo: val("btShelfTo"), levelFrom: val("btLevelFrom"), levelTo: val("btLevelTo"), binFrom: val("btBinFrom"), binTo: val("btBinTo") }); rerender(); } catch (err) { ctx.fail(err.message); } });
     click("btCreate", () => ctx.run(() => {
       const result = WMS_MASTER.createBatch(state(), { zone: val("btZone"), shelfFrom: val("btShelfFrom"), shelfTo: val("btShelfTo"), levelFrom: val("btLevelFrom"), levelTo: val("btLevelTo"), binFrom: val("btBinFrom"), binTo: val("btBinTo"), type: val("btType"), capacity: val("btCap"), pickSeq: val("btSeq"), mixSku: true, mixBatch: true });
@@ -979,6 +1261,16 @@
     }, "包材导入完成"));
     click("mtExport", () => download("包材档案.csv", [["编码", "名称", "分类", "规格", "内尺寸", "外尺寸", "自重", "状态"]].concat(state().materials.map((m) => [m.code, m.name, m.category, m.spec || "", [m.inL, m.inW, m.inH].join("x"), [m.outL, m.outW, m.outH].join("x"), m.tareG, m.status]))));
 
+    click("bomFilter", () => { uiState.bomQ = val("bomQ"); uiState.bomLabel = val("bomLabelQ"); uiState.bomChannel = val("bomChannelQ"); uiState.bomStatus = val("bomStatusQ"); uiState.bomPage = 1; rerender(); });
+    click("bomReset", () => { uiState.bomQ = uiState.bomLabel = uiState.bomChannel = uiState.bomStatus = ""; uiState.bomPage = 1; rerender(); });
+    click("bomQuery", () => { location.hash = "#/f/WMS-0405"; });
+    document.querySelectorAll("[data-bom]").forEach((row) => {
+      row.onclick = (ev) => {
+        if (ev.target.closest("button, a")) return;
+        uiState.bomSel = row.dataset.bom;
+        rerender();
+      };
+    });
     click("scFilter", () => { uiState.schQ = val("scQ"); uiState.schSku = val("scSkuQ"); uiState.schStatus = val("scStatusQ"); uiState.schPage = 1; rerender(); });
     click("scReset", () => { uiState.schQ = uiState.schSku = uiState.schStatus = ""; uiState.schPage = 1; rerender(); });
     click("scNew", () => openNew(() => { uiState.form = { kind: "sch", isNew: true, data: { id: "", name: "", sku: state().products[0].sku, customer: "通用", channel: "默认", type: "标准包装", isDefault: false, liner: "", l1: "PB-C18", l2: "SB-50", l3: "CT-A", qtyA: 1, n: 12, m: 8, remark: "", status: "草稿" } }; }));
@@ -1129,6 +1421,11 @@
             if (used.length) throw new Error("包材已被包装方案引用：" + used.map((s) => s.id).join("、"));
             message = "删除包材 " + code + " 后不可恢复。确认删除该包材吗？";
           }
+          if (key.indexOf("sc:") === 0) {
+            const id = key.slice(3);
+            if ((state().products || []).some((p) => p.scheme === id)) throw new Error("该方案仍是产品默认方案，不能删除");
+            message = "删除包装方案 " + id + " 后不可恢复。确认删除该方案吗？";
+          }
           rememberScroll();
           uiState.confirm = { title: "确认删除", message, okText: "删除", danger: true, key };
           rerender();
@@ -1153,6 +1450,7 @@
         if (key.indexOf("zn:") === 0) WMS_MASTER.deleteZone(state(), key.slice(3));
         if (key.indexOf("lc:") === 0) WMS_MASTER.deleteLocation(state(), key.slice(3));
         if (key.indexOf("mt:") === 0) WMS_MASTER.deleteMaterial(state(), key.slice(3));
+        if (key.indexOf("sc:") === 0) state().schemes = state().schemes.filter((row) => row.id !== key.slice(3));
       }, "已删除");
       restoreScroll();
     };
@@ -1190,7 +1488,7 @@
         if (ev.key !== "Escape") return;
         if (!document.querySelector(".modal-mask")) return;
         const hash = location.hash || "";
-        if (!/^#\/f\/WMS-03|^#\/f\/WMS-040[12]|^#\/f\/WMS-27/.test(hash)) return;
+        if (!/^#\/f\/WMS-03|^#\/f\/WMS-040|^#\/f\/WMS-27/.test(hash)) return;
         if (uiState.discardOpen || uiState.confirm) {
           uiState.discardOpen = false;
           uiState.confirm = null;
@@ -1214,10 +1512,11 @@
   window.WMS_PAGES = Object.assign(window.WMS_PAGES || {}, {
     "#/f/WMS-0301": warehousePage,
     "#/f/WMS-0302": zonePage,
-    "#/f/WMS-0303": locationPage,
+    "#/f/WMS-0303": structPage,
     "#/f/WMS-0311": structPage,
     "#/f/WMS-0401": materialPage,
     "#/f/WMS-0402": schemePage,
+    "#/f/WMS-0409": bomPage,
     "#/f/WMS-2102": materialPage,
     "#/f/WMS-2701": materialPage,
     "#/f/WMS-2702": schemePage,

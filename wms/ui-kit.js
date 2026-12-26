@@ -1,5 +1,5 @@
 (function () {
-  const SIZE = { confirm: 420, detail: 720, form: 760, import: 860, wide: 900 };
+  const SIZE = { confirm: 420, compact: 640, detail: 720, form: 760, import: 860, wide: 900 };
   let comboState = null;
   let tipTimer = null;
   let tipNode = null;
@@ -30,10 +30,12 @@
     extra = extra || "";
     const kind = fieldKind(label, id);
     const readonly = /\b(disabled|readonly)\b/.test(extra);
-    extra = extra.replace(/\bdisabled\b/g, "").replace(/\breadonly\b/g, "").trim();
+    const spanAll = /\bspan-all\b/.test(extra);
+    const span2 = /\bspan-2\b/.test(extra);
+    extra = extra.replace(/\bdisabled\b/g, "").replace(/\breadonly\b/g, "").replace(/\bspan-all\b/g, "").replace(/\bspan-2\b/g, "").trim();
     const err = errors && errors[id] ? `<span class="field-error">${esc(errors[id])}</span>` : "";
     const hint = readonly ? `<span class="field-hint">不可修改</span>` : "";
-    const cls = fieldClass(kind);
+    const cls = spanAll ? "span-all" : (span2 ? "span-2" : fieldClass(kind));
     const ro = readonly ? ` readonly class="is-readonly"` : "";
     const control = kind === "area"
       ? `<textarea id="${esc(id)}"${ro} ${extra}>${esc(value ?? "")}</textarea>`
@@ -41,9 +43,10 @@
     return `<label class="${cls}"><span class="lbl">${label}${req ? '<span class="req">*</span>' : ""}</span>${control}${hint}${err}</label>`;
   }
 
-  function select(id, label, value, options, req) {
+  function select(id, label, value, options, req, extra) {
+    extra = extra || "";
     const kind = fieldKind(label, id);
-    const cls = fieldClass(kind === "qty" ? "plain" : kind);
+    const cls = /\bspan-all\b/.test(extra) ? "span-all" : (/\bspan-2\b/.test(extra) ? "span-2" : fieldClass(kind === "qty" ? "plain" : kind));
     return `<label class="${cls}"><span class="lbl">${label}${req ? '<span class="req">*</span>' : ""}</span><select id="${esc(id)}">${(options || []).map((o) => {
       const val = typeof o === "string" ? o : o.value;
       const text = typeof o === "string" ? o : o.label;
@@ -55,7 +58,7 @@
 
   function modal(opts) {
     const size = opts.size || "form";
-    const width = SIZE[size] || 760;
+    const width = typeof opts.width === "number" ? opts.width : (SIZE[size] || 760);
     const maskId = opts.maskId || "appModalMask";
     const kind = opts.kind || size;
     return `<div class="modal-mask" id="${esc(maskId)}" data-modal-kind="${esc(kind)}">
@@ -401,7 +404,7 @@
     const t = String(text || "").replace(/\s/g, "");
     if (t === "操作") return "ops";
     if (t === "选择") return "check";
-    if (/SKU|型号|编码|库位|箱号|单号|调拨单|工单|RMA|批次|DPP|物料/.test(t)) return "code";
+    if (/SKU|编码|库位|箱号|单号|调拨单|工单|RMA|批次|DPP|物料/.test(t)) return "code";
     if (/名称|客户|包装|方案|仓库$/.test(t) && !/编码/.test(t)) return "name";
     if (/备注|原因|说明/.test(t)) return "note";
     if (/时间|日期/.test(t)) return "time";
@@ -441,7 +444,7 @@
       const label = box.querySelector("span");
       const value = box.querySelector("b");
       if (!label || !value) return;
-      if (/SKU|型号|编码|库位|箱号|单号/.test(label.textContent || "")) value.classList.add("mono");
+      if (/SKU|编码|库位|箱号|单号/.test(label.textContent || "")) value.classList.add("mono");
     });
   }
 
@@ -465,6 +468,7 @@
 
   window.WMS_KIT = {
     modal, switchField, switchOn, bindSwitches, ops, bindOpsMore, confirmModal, snapshot, stashModal, restoreModal, bindModal, syncOpen, esc,
-    field, select, check, radio, bindUi, closeCombo, isComboOpen: () => !!comboState
+    field, select, check, radio, bindUi, closeCombo, isComboOpen: () => !!comboState,
+    formSize: (count) => (count <= 5 ? "compact" : count >= 12 ? "wide" : "form")
   };
 })();

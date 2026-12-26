@@ -5,7 +5,7 @@
   }
   function product(state, sku) {
     const p = state.products.find((x) => x.sku === sku);
-    if (!p) throw new Error("型号不存在");
+    if (!p) throw new Error("SKU不存在");
     return p;
   }
   function dgOf(state, sku) { return state.dg.find((d) => d.sku === sku); }
@@ -67,7 +67,7 @@
     const boxVol = box.l * box.w * box.h * 0.7;
     const byWeight = Math.ceil(weight / (23 * 1000));
     const byVol = Math.ceil(volume / boxVol);
-    return { lines: parsed, weight, cartons: Math.max(1, byWeight, byVol), note: "同型号先整箱，零散按体积和 23kg 限制估算外箱数" };
+    return { lines: parsed, weight, cartons: Math.max(1, byWeight, byVol), note: "同SKU先整箱，零散按体积和 23kg 限制估算外箱数" };
   }
 
   function issueMaterial(state, code, qty) {
@@ -435,7 +435,7 @@
     } else if (step === "待复核") {
       if (!scanned) throw new Error("出库复核必须扫描商品或 DPP 码");
       const dppHit = state.dppCodes.find((c) => c.code === scanned && (c.status === "已绑定" || c.status === "已出库"));
-      if (type === "FBA" && scanned !== doc.fnsku && scanned !== doc.sku && !dppHit) throw new Error("FNSKU 或型号与货件不一致");
+      if (type === "FBA" && scanned !== doc.fnsku && scanned !== doc.sku && !dppHit) throw new Error("FNSKU 或SKU与货件不一致");
       if (type !== "FBA" && scanned !== doc.sku && !dppHit) throw new Error("复核商品与订单不一致");
       const dest = doc.dest || (type === "FBA" && String(doc.fc || "").indexOf("DTM") === 0 ? "DE" : doc.dest);
       let guardScan = scanned;
@@ -503,7 +503,7 @@
     const sku = String(form.sku || "").trim();
     const qty = Number(form.qty);
     const cell = String(form.cell || "").trim();
-    if (!sku) throw new Error("请选择型号");
+    if (!sku) throw new Error("请选择SKU");
     if (!qty || qty <= 0) throw new Error("数量必须大于 0");
     if (!cell) throw new Error("请选择库位");
     product(state, sku);
@@ -539,7 +539,7 @@
     const qty = Number(form.qty);
     if (!qty || qty <= 0) throw new Error("数量必须大于 0");
     if (kind === "包材领料" && !form.code) throw new Error("请选择包材");
-    if (kind !== "包材领料" && !form.sku) throw new Error("请选择型号");
+    if (kind !== "包材领料" && !form.sku) throw new Error("请选择SKU");
     const id = "PL-" + Date.now().toString().slice(-8);
     state.prodOuts = state.prodOuts || [];
     const dim = kind === "包材领料" ? { bizType: "标准品", custCode: "CS", custMark: "" } : (window.WMS_BIZ ? WMS_BIZ.assertForm(state, form, { inbound: false }) : dimOf(form));
@@ -552,7 +552,7 @@
     const sku = String(form.sku || "").trim();
     const qty = Number(form.qty);
     const reason = String(form.reason || "").trim();
-    if (!sku) throw new Error("请选择型号");
+    if (!sku) throw new Error("请选择SKU");
     if (!qty || qty <= 0) throw new Error("数量必须大于 0");
     if (!reason) throw new Error("请填写出库原因");
     const id = "OO-" + Date.now().toString().slice(-8);

@@ -8,7 +8,7 @@
   };
 
   const SHORTCUTS = [
-    { id: "pack", group: "包装与产品", name: "包装查询", desc: "扫描型号或单号查询三层包装与装数", href: "#/f/WMS-0405" },
+    { id: "pack", group: "包装与产品", name: "包装查询", desc: "扫描SKU或单号查询三层包装与装数", href: "#/f/WMS-0405" },
     { id: "sku", group: "包装与产品", name: "SKU快速查询", desc: "查询档案、库存、库位和业务属性", href: "#homeSku" },
     { id: "asn", group: "入库作业", name: "到货预约", desc: "创建并管理采购到货 ASN", href: "#/f/WMS-2201" },
     { id: "recv", group: "入库作业", name: "收货作业", desc: "到货签收与按批次收货", href: "#/f/WMS-2203" },
@@ -281,9 +281,9 @@
         <div><span>包装方案</span><b>${esc(sch ? sch.id : "未配置")}</b></div>
         <div><span>DG 属性</span><b>${esc(dg ? ((dg.un || "非危") + " " + (dg.label || "")) : (p.un || "—"))}</b></div>
       </div>
-      ${sch ? `<div class="home-layers"><div><span>产品包装</span><b class="mono">${esc(sch.l1)}</b></div><div><span>外包装 × ${esc(sch.n)}</span><b class="mono">${esc(sch.l2)}</b></div><div><span>运输箱 × ${esc(sch.m)}</span><b class="mono">${esc(sch.l3)}</b></div></div>` : `<p class="muted">该型号还没有已生效包装方案。</p>`}
+      ${sch ? `<div class="home-layers"><div><span>产品包装</span><b class="mono">${esc(sch.l1)}</b></div><div><span>外包装 × ${esc(sch.n)}</span><b class="mono">${esc(sch.l2)}</b></div><div><span>运输箱 × ${esc(sch.m)}</span><b class="mono">${esc(sch.l3)}</b></div></div>` : `<p class="muted">该SKU还没有已生效包装方案。</p>`}
       <div class="table-wrap"><table><thead><tr><th>仓库</th><th>库位</th><th>批次</th><th>状态</th><th class="num">数量</th></tr></thead>
-      <tbody>${inv.map((r) => `<tr><td>${esc(whName(r.wh))}</td><td class="mono">${esc(r.cell)}</td><td class="mono">${esc(r.batch)}</td><td>${esc((WMS.STATUS && WMS.STATUS[r.status]) || r.status)}</td><td class="num">${r.qty}</td></tr>`).join("") || `<tr><td colspan="5">${ui().emptyHtml("没有库存", "当前没有该型号库存行。")}</td></tr>`}</tbody></table></div>
+      <tbody>${inv.map((r) => `<tr><td>${esc(whName(r.wh))}</td><td class="mono">${esc(r.cell)}</td><td class="mono">${esc(r.batch)}</td><td>${esc((WMS.STATUS && WMS.STATUS[r.status]) || r.status)}</td><td class="num">${r.qty}</td></tr>`).join("") || `<tr><td colspan="5">${ui().emptyHtml("没有库存", "当前没有该SKU库存行。")}</td></tr>`}</tbody></table></div>
       <div class="btn-row">
         <a class="btn secondary" href="#/f/WMS-1603">产品详情</a>
         <a class="btn secondary" href="#/f/WMS-0405">包装查询</a>

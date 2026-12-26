@@ -175,7 +175,7 @@ window.WMS_SEED = function seed() {
       { kind: "批次号", pattern: "供应商代码+入库日期+3位流水", example: "HL-20261223-001" },
       { kind: "库位码", pattern: "仓库编码-货架-层格", example: "WH755-160-F2" },
       { kind: "箱号", pattern: "WH+日期+流水", example: "WH755-20261223-0008" },
-      { kind: "DPP码", pattern: "型号+码段流水", example: "CS18650-000128" }
+      { kind: "DPP码", pattern: "SKU+码段流水", example: "CS18650-000128" }
     ],
     asns: [
       { id: "ASN-20261223-01", po: "PO-261223-18", supplier: "HL", wh: "WH755", eta: "2026-12-23", status: "待到货", cartons: 4, lines: [{ sku: "CS-18650-3000", qty: 200 }], sign: null, iqc: null, batch: null }

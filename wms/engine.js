@@ -70,6 +70,16 @@
       if (!w.contact) w.contact = seedWh ? seedWh.contact : "";
     });
     if (dropPolandWarehouse(state)) save(state);
+    let renamed = false;
+    (state.barcodeRules || []).forEach((r) => {
+      if (r.pattern && r.pattern.indexOf("型号") >= 0) { r.pattern = r.pattern.replace(/型号/g, "SKU"); renamed = true; }
+    });
+    if (state.migration && state.migration.rows) {
+      state.migration.rows.forEach((r) => {
+        if (r.item && r.item.indexOf("型号") >= 0) { r.item = r.item.replace(/型号/g, "SKU"); renamed = true; }
+      });
+    }
+    if (renamed) save(state);
     if (window.WMS_BIZ) window.WMS_BIZ.ensure(state);
     return state;
   }
@@ -179,10 +189,10 @@
     const wh = form.wh || state.currentWh;
     if (!po) throw new Error("请填写采购单号");
     if (!supplier) throw new Error("请填写供应商");
-    if (!sku) throw new Error("请选择型号");
+    if (!sku) throw new Error("请选择SKU");
     if (!qty || qty <= 0) throw new Error("预报数量必须大于 0");
     if (!eta) throw new Error("请填写预计到货日期");
-    if (!state.products.some((p) => p.sku === sku)) throw new Error("型号不存在");
+    if (!state.products.some((p) => p.sku === sku)) throw new Error("SKU不存在");
     const dim = window.WMS_BIZ ? WMS_BIZ.assertForm(state, form, { inbound: true }) : { bizType: form.bizType || "标准品", custCode: form.custCode || "CS", custMark: form.custMark || "" };
     const id = "ASN-" + String(state.asns.length + 1).padStart(2, "0") + Date.now().toString().slice(-6);
     state.asns.unshift({ id, po, supplier, wh, eta, status: "待到货", cartons: Number(form.cartons || 1), bizType: dim.bizType, custCode: dim.custCode, custMark: dim.custMark, lines: [{ sku, qty, bizType: dim.bizType, custCode: dim.custCode, custMark: dim.custMark }], sign: null, iqc: null, batch: null });
@@ -274,7 +284,7 @@
       const [wh, cell, sku, batch, qty] = line.split(/[,\t]/).map((s) => s.trim());
       const location = state.locations.find((l) => l.code === cell && l.wh === wh);
       if (!location) throw new Error("第 " + (idx + 1) + " 行库位无效");
-      if (!state.products.some((p) => p.sku === sku)) throw new Error("第 " + (idx + 1) + " 行型号不存在");
+      if (!state.products.some((p) => p.sku === sku)) throw new Error("第 " + (idx + 1) + " 行SKU不存在");
       addStock(state, { wh, zone: location.zone, cell, sku, batch, status: "available", qty: Number(qty), bizType: "标准品", custCode: "CS" }, "期初", "OPEN-" + wh);
     });
     audit(state, "期初库存导入", "OPEN", "", String(lines.length) + " 行");
@@ -318,7 +328,7 @@
 
   function recommendScheme(state, sku) {
     const product = state.products.find((p) => p.sku === sku);
-    if (!product) throw new Error("型号不存在");
+    if (!product) throw new Error("SKU不存在");
     const l1 = state.materials.filter((m) => m.level === "L1" && m.status !== "停用" && fits(product, m, 3)).sort((a, b) => volume(a) - volume(b))[0];
     if (!l1) throw new Error("没有能放下该电池的产品盒");
     const l2s = state.materials.filter((m) => m.level === "L2" && m.status !== "停用");

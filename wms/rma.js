@@ -170,7 +170,7 @@
     if (!sku) throw new Error("请选择 SKU");
     if (!applyQty || applyQty <= 0) throw new Error("申请数量必须大于 0");
     if ((state.rmas || []).some((d) => d.cimNo === cimNo)) throw new Error("该 CIM 单号已接收");
-    if (!(state.products || []).some((p) => p.sku === sku)) throw new Error("型号不存在");
+    if (!(state.products || []).some((p) => p.sku === sku)) throw new Error("SKU不存在");
     const id = nextNo(state, "RMA");
     const rma = {
       id, cimNo, source: "CIM", customer, customerCode: customerCode || customer,

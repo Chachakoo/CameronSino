@@ -25,7 +25,7 @@
   }
   function product(state, sku) {
     const row = state.products.find((p) => p.sku === sku);
-    if (!row) throw new Error("型号不存在：" + sku);
+    if (!row) throw new Error("SKU不存在：" + sku);
     return row;
   }
   function schemeOfId(state, id) {

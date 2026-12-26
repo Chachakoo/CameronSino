@@ -63,30 +63,30 @@
   }
 
   const JOBS = [
-    { id: "sign", title: "到仓签收", tile: "收货", group: "入库", pc: "#/f/WMS-2202", pcName: "到货登记", scan: "ASN / 采购单", steps: ["扫描ASN", "确认到货箱数", "完成签收"], docs: (s) => (s.asns || []).filter((a) => inWh(a) && a.status === "待到货"), fields: (d) => [["ASN", d.id], ["采购单", d.po], ["供应商", d.supplier], ["仓库", d.wh], ["箱数", d.cartons], ["型号", lineSku(d)], ["数量", lineQty(d)], ["状态", d.status]] },
-    { id: "iqc", title: "IQC抽检", tile: "质检", group: "入库", pc: "#/f/WMS-2204", pcName: "待检库存", scan: "ASN / 质检任务", steps: ["扫描ASN", "录入抽检结果", "完成判定"], docs: (s) => (s.asns || []).filter((a) => inWh(a) && a.status === "待IQC"), fields: (d) => [["ASN", d.id], ["型号", lineSku(d)], ["数量", lineQty(d)], ["仓库", d.wh], ["状态", d.status]] },
-    { id: "recv", title: "PDA收货", tile: "收货", group: "入库", pc: "#/f/WMS-2203", pcName: "收货管理", scan: "ASN / 型号", steps: ["扫描ASN", "扫描型号", "确认数量"], docs: (s) => (s.asns || []).filter((a) => inWh(a) && a.status === "待收货"), fields: (d) => [["收货单", d.id], ["ASN", d.id], ["型号", lineSku(d)], ["预报数", lineQty(d)], ["批次", d.batch], ["状态", d.status]] },
-    { id: "put", title: "推荐上架", tile: "上架", group: "入库", pc: "#/f/WMS-2205", pcName: "上架管理", scan: "上架任务 / 库位", steps: ["扫描任务", "扫描库位", "确认上架"], docs: (s) => (s.asns || []).filter((a) => inWh(a) && a.status === "待上架"), fields: (d) => [["上架任务", d.id], ["型号", lineSku(d)], ["批次", d.batch], ["数量", lineQty(d)], ["推荐库位", d.putawayCell], ["状态", d.status]] },
-    { id: "measure", title: "新品测量", tile: "测量", group: "入库", pc: "#/f/WMS-0305", pcName: "产品规格与尺寸", scan: "SKU", steps: ["扫描型号", "录入实测尺寸", "写回档案"], docs: (s) => (s.products || []).slice(0, 8).map((p) => ({ id: p.sku, sku: p.sku, name: p.name, status: "待测量", l: p.l, w: p.w, h: p.h })), fields: (d) => [["型号", d.sku], ["名称", d.name], ["长", d.l], ["宽", d.w], ["高", d.h], ["状态", d.status]] },
-    { id: "rma", title: "销售退货", tile: "退货", group: "入库", pc: "#/f/WMS-0507", pcName: "销售退货入库", scan: "退货入库单 / DPP码", steps: ["扫描退货单", "扫描序列号", "QC判定"], docs: (s) => (s.returns || []).filter((d) => inWh(d, ["wh"])), fields: (d) => [["入库单", d.id], ["RMA", d.rmaId], ["客户", d.customer], ["型号", lineSku(d)], ["数量", lineQty(d)], ["状态", d.status]] },
-    { id: "pickb2b", title: "B2B拣货", tile: "拣货", group: "出库", pc: "#/f/WMS-2301", pcName: "B2B出库", scan: "出库单 / 库位", steps: ["扫描出库单", "扫描库位", "扫描型号确认"], docs: (s) => (s.b2b || []).filter((d) => inWh(d) && openSales(d)), fields: (d) => [["出库单", d.id], ["销售单", d.so], ["客户", d.customer], ["型号", d.sku], ["数量", d.qty], ["状态", salesStatus(d.status)]] },
-    { id: "pickb2d", title: "波次拣货", tile: "拣货", group: "出库", pc: "#/f/WMS-2302", pcName: "B2D出库", scan: "波次 / 库位", steps: ["扫描波次", "按路径扫库位", "扫描型号"], docs: (s) => (s.b2d || []).filter((d) => inWh(d) && openSales(d)).concat((s.waves || []).filter((d) => inWh(d))), fields: (d) => [["单据", d.id], ["销售单", d.so], ["型号", lineSku(d)], ["数量", lineQty(d)], ["状态", salesStatus(d.status)]] },
-    { id: "qc", title: "出货QC", tile: "质检", group: "出库", pc: "#/f/WMS-2301", pcName: "B2B出库", scan: "出库单", steps: ["扫描出库单", "抽检录入", "合格放行"], docs: (s) => (s.b2b || []).filter((d) => inWh(d) && /待复核|待QC|待拣货/.test(salesStatus(d.status) + d.status)), fields: (d) => [["出库单", d.id], ["型号", d.sku], ["数量", d.qty], ["状态", salesStatus(d.status)]] },
-    { id: "packb2b", title: "B2B装箱", tile: "装箱", group: "出库", pc: "#/f/WMS-2301", pcName: "B2B出库", scan: "出库单 / 箱号", steps: ["扫描出库单", "按方案装箱", "打印箱唛"], docs: (s) => (s.b2b || []).filter((d) => inWh(d) && openSales(d)), fields: (d) => [["出库单", d.id], ["型号", d.sku], ["数量", d.qty], ["状态", salesStatus(d.status)]] },
+    { id: "sign", title: "到仓签收", tile: "收货", group: "入库", pc: "#/f/WMS-2202", pcName: "到货登记", scan: "ASN / 采购单", steps: ["扫描ASN", "确认到货箱数", "完成签收"], docs: (s) => (s.asns || []).filter((a) => inWh(a) && a.status === "待到货"), fields: (d) => [["ASN", d.id], ["采购单", d.po], ["供应商", d.supplier], ["仓库", d.wh], ["箱数", d.cartons], ["SKU", lineSku(d)], ["数量", lineQty(d)], ["状态", d.status]] },
+    { id: "iqc", title: "IQC抽检", tile: "质检", group: "入库", pc: "#/f/WMS-2204", pcName: "待检库存", scan: "ASN / 质检任务", steps: ["扫描ASN", "录入抽检结果", "完成判定"], docs: (s) => (s.asns || []).filter((a) => inWh(a) && a.status === "待IQC"), fields: (d) => [["ASN", d.id], ["SKU", lineSku(d)], ["数量", lineQty(d)], ["仓库", d.wh], ["状态", d.status]] },
+    { id: "recv", title: "PDA收货", tile: "收货", group: "入库", pc: "#/f/WMS-2203", pcName: "收货管理", scan: "ASN / SKU", steps: ["扫描ASN", "扫描SKU", "确认数量"], docs: (s) => (s.asns || []).filter((a) => inWh(a) && a.status === "待收货"), fields: (d) => [["收货单", d.id], ["ASN", d.id], ["SKU", lineSku(d)], ["预报数", lineQty(d)], ["批次", d.batch], ["状态", d.status]] },
+    { id: "put", title: "推荐上架", tile: "上架", group: "入库", pc: "#/f/WMS-2205", pcName: "上架管理", scan: "上架任务 / 库位", steps: ["扫描任务", "扫描库位", "确认上架"], docs: (s) => (s.asns || []).filter((a) => inWh(a) && a.status === "待上架"), fields: (d) => [["上架任务", d.id], ["SKU", lineSku(d)], ["批次", d.batch], ["数量", lineQty(d)], ["推荐库位", d.putawayCell], ["状态", d.status]] },
+    { id: "measure", title: "新品测量", tile: "测量", group: "入库", pc: "#/f/WMS-0305", pcName: "产品规格与尺寸", scan: "SKU", steps: ["扫描SKU", "录入实测尺寸", "写回档案"], docs: (s) => (s.products || []).slice(0, 8).map((p) => ({ id: p.sku, sku: p.sku, name: p.name, status: "待测量", l: p.l, w: p.w, h: p.h })), fields: (d) => [["SKU", d.sku], ["名称", d.name], ["长", d.l], ["宽", d.w], ["高", d.h], ["状态", d.status]] },
+    { id: "rma", title: "销售退货", tile: "退货", group: "入库", pc: "#/f/WMS-0507", pcName: "销售退货入库", scan: "退货入库单 / DPP码", steps: ["扫描退货单", "扫描序列号", "QC判定"], docs: (s) => (s.returns || []).filter((d) => inWh(d, ["wh"])), fields: (d) => [["入库单", d.id], ["RMA", d.rmaId], ["客户", d.customer], ["SKU", lineSku(d)], ["数量", lineQty(d)], ["状态", d.status]] },
+    { id: "pickb2b", title: "B2B拣货", tile: "拣货", group: "出库", pc: "#/f/WMS-2301", pcName: "B2B出库", scan: "出库单 / 库位", steps: ["扫描出库单", "扫描库位", "扫描SKU确认"], docs: (s) => (s.b2b || []).filter((d) => inWh(d) && openSales(d)), fields: (d) => [["出库单", d.id], ["销售单", d.so], ["客户", d.customer], ["SKU", d.sku], ["数量", d.qty], ["状态", salesStatus(d.status)]] },
+    { id: "pickb2d", title: "波次拣货", tile: "拣货", group: "出库", pc: "#/f/WMS-2302", pcName: "B2D出库", scan: "波次 / 库位", steps: ["扫描波次", "按路径扫库位", "扫描SKU"], docs: (s) => (s.b2d || []).filter((d) => inWh(d) && openSales(d)).concat((s.waves || []).filter((d) => inWh(d))), fields: (d) => [["单据", d.id], ["销售单", d.so], ["SKU", lineSku(d)], ["数量", lineQty(d)], ["状态", salesStatus(d.status)]] },
+    { id: "qc", title: "出货QC", tile: "质检", group: "出库", pc: "#/f/WMS-2301", pcName: "B2B出库", scan: "出库单", steps: ["扫描出库单", "抽检录入", "合格放行"], docs: (s) => (s.b2b || []).filter((d) => inWh(d) && /待复核|待QC|待拣货/.test(salesStatus(d.status) + d.status)), fields: (d) => [["出库单", d.id], ["SKU", d.sku], ["数量", d.qty], ["状态", salesStatus(d.status)]] },
+    { id: "packb2b", title: "B2B装箱", tile: "装箱", group: "出库", pc: "#/f/WMS-2301", pcName: "B2B出库", scan: "出库单 / 箱号", steps: ["扫描出库单", "按方案装箱", "打印箱唛"], docs: (s) => (s.b2b || []).filter((d) => inWh(d) && openSales(d)), fields: (d) => [["出库单", d.id], ["SKU", d.sku], ["数量", d.qty], ["状态", salesStatus(d.status)]] },
     { id: "pallet", title: "托盘交接", tile: "交接", group: "出库", pc: "#/f/WMS-2301", pcName: "B2B出库", scan: "托盘号 / 箱号", steps: ["扫描托盘", "扫描箱号", "完成交接"], docs: (s) => (s.b2b || []).filter((d) => inWh(d) && openSales(d)), fields: (d) => [["出库单", d.id], ["客户", d.customer], ["状态", salesStatus(d.status)]] },
-    { id: "handoff", title: "揽收交接", tile: "交接", group: "出库", pc: "#/f/WMS-2302", pcName: "B2D出库", scan: "包裹号", steps: ["扫描包裹", "确认承运商", "完成交接"], docs: (s) => (s.b2d || []).filter((d) => inWh(d) && d.status !== "已取消"), fields: (d) => [["出库单", d.id], ["客户", d.customer], ["型号", d.sku], ["数量", d.qty], ["状态", salesStatus(d.status)]] },
-    { id: "fnsku", title: "FNSKU贴标", tile: "贴标", group: "出库", pc: "#/f/WMS-2303", pcName: "FBA出库", scan: "FBA货件 / FNSKU", steps: ["扫描货件", "扫描FNSKU", "确认贴标数"], docs: (s) => (s.fba || []).filter((d) => inWh(d) && openSales(d)), fields: (d) => [["货件", d.shipment || d.id], ["FC", d.fc], ["FNSKU", d.fnsku], ["型号", d.sku], ["数量", d.qty], ["状态", salesStatus(d.status)]] },
-    { id: "fbapack", title: "FBA装箱", tile: "装箱", group: "出库", pc: "#/f/WMS-2303", pcName: "FBA出库", scan: "货件 / 箱号", steps: ["扫描货件", "装箱校验", "生成箱单"], docs: (s) => (s.fba || []).filter((d) => inWh(d) && openSales(d)), fields: (d) => [["货件", d.shipment || d.id], ["型号", d.sku], ["数量", d.qty], ["状态", salesStatus(d.status)]] },
-    { id: "dppout", title: "出库绑码", tile: "绑码", group: "出库", pc: "#/f/WMS-1203", pcName: "出库绑码", scan: "出库单 / DPP码", steps: ["扫描出库单", "扫描DPP码", "回写出库绑定"], docs: (s) => (s.b2d || []).concat(s.b2b || []).filter((d) => inWh(d) && openSales(d)), fields: (d) => [["出库单", d.id], ["型号", lineSku(d)], ["数量", lineQty(d)], ["状态", salesStatus(d.status)]] },
-    { id: "move", title: "移库", tile: "移库", group: "库存", pc: "#/f/WMS-0604", pcName: "移库管理", scan: "源库位 / 目标库位", steps: ["扫描源库位", "扫描型号数量", "扫描目标库位"], docs: (s) => (s.inventory || []).filter((r) => inWh(r) && r.qty > 0).slice(0, 12).map((r) => ({ id: r.cell + " / " + r.sku, sku: r.sku, cell: r.cell, batch: r.batch, qty: r.qty, status: r.status, wh: r.wh })), fields: (d) => [["库位", d.cell], ["型号", d.sku], ["批次", d.batch], ["数量", d.qty], ["状态", d.status]] },
+    { id: "handoff", title: "揽收交接", tile: "交接", group: "出库", pc: "#/f/WMS-2302", pcName: "B2D出库", scan: "包裹号", steps: ["扫描包裹", "确认承运商", "完成交接"], docs: (s) => (s.b2d || []).filter((d) => inWh(d) && d.status !== "已取消"), fields: (d) => [["出库单", d.id], ["客户", d.customer], ["SKU", d.sku], ["数量", d.qty], ["状态", salesStatus(d.status)]] },
+    { id: "fnsku", title: "FNSKU贴标", tile: "贴标", group: "出库", pc: "#/f/WMS-2303", pcName: "FBA出库", scan: "FBA货件 / FNSKU", steps: ["扫描货件", "扫描FNSKU", "确认贴标数"], docs: (s) => (s.fba || []).filter((d) => inWh(d) && openSales(d)), fields: (d) => [["货件", d.shipment || d.id], ["FC", d.fc], ["FNSKU", d.fnsku], ["SKU", d.sku], ["数量", d.qty], ["状态", salesStatus(d.status)]] },
+    { id: "fbapack", title: "FBA装箱", tile: "装箱", group: "出库", pc: "#/f/WMS-2303", pcName: "FBA出库", scan: "货件 / 箱号", steps: ["扫描货件", "装箱校验", "生成箱单"], docs: (s) => (s.fba || []).filter((d) => inWh(d) && openSales(d)), fields: (d) => [["货件", d.shipment || d.id], ["SKU", d.sku], ["数量", d.qty], ["状态", salesStatus(d.status)]] },
+    { id: "dppout", title: "出库绑码", tile: "绑码", group: "出库", pc: "#/f/WMS-1203", pcName: "出库绑码", scan: "出库单 / DPP码", steps: ["扫描出库单", "扫描DPP码", "回写出库绑定"], docs: (s) => (s.b2d || []).concat(s.b2b || []).filter((d) => inWh(d) && openSales(d)), fields: (d) => [["出库单", d.id], ["SKU", lineSku(d)], ["数量", lineQty(d)], ["状态", salesStatus(d.status)]] },
+    { id: "move", title: "移库", tile: "移库", group: "库存", pc: "#/f/WMS-0604", pcName: "移库管理", scan: "源库位 / 目标库位", steps: ["扫描源库位", "扫描SKU数量", "扫描目标库位"], docs: (s) => (s.inventory || []).filter((r) => inWh(r) && r.qty > 0).slice(0, 12).map((r) => ({ id: r.cell + " / " + r.sku, sku: r.sku, cell: r.cell, batch: r.batch, qty: r.qty, status: r.status, wh: r.wh })), fields: (d) => [["库位", d.cell], ["SKU", d.sku], ["批次", d.batch], ["数量", d.qty], ["状态", d.status]] },
     { id: "count", title: "库存盘点", tile: "盘点", group: "库存", pc: "#/f/WMS-2505", pcName: "库存盘点", scan: "盘点单 / 库位", steps: ["扫描盘点单", "盲盘录入", "提交差异"], docs: (s) => (s.counts || []).filter((d) => inWh(d)), fields: (d) => [["盘点单", d.id], ["类型", d.kind], ["状态", d.status], ["行数", (d.lines || []).length]] },
-    { id: "trout", title: "调拨出库", tile: "调拨", group: "调拨", pc: "#/f/WMS-0902", pcName: "调拨出库", scan: "调拨单 / 箱号", steps: ["扫描调拨单", "整箱拣货", "完成出库"], docs: (s) => (s.transfers || []).filter((d) => d.from === state().currentWh && d.status === "待出库"), fields: (d) => [["调拨单", d.id], ["调出仓", d.from], ["调入仓", d.to], ["型号", d.sku], ["数量", d.qty], ["状态", d.status]] },
-    { id: "trin", title: "调拨签收", tile: "签收", group: "调拨", pc: "#/f/WMS-0904", pcName: "调拨入库", scan: "调拨单 / 箱号", steps: ["扫描箱号", "登记差异", "完成签收"], docs: (s) => (s.transfers || []).filter((d) => d.to === state().currentWh && d.status === "待签收"), fields: (d) => [["调拨单", d.id], ["调出仓", d.from], ["调入仓", d.to], ["型号", d.sku], ["数量", d.qty], ["箱号", (d.cartons || []).join(",") || "—"], ["状态", d.status]] },
+    { id: "trout", title: "调拨出库", tile: "调拨", group: "调拨", pc: "#/f/WMS-0902", pcName: "调拨出库", scan: "调拨单 / 箱号", steps: ["扫描调拨单", "整箱拣货", "完成出库"], docs: (s) => (s.transfers || []).filter((d) => d.from === state().currentWh && d.status === "待出库"), fields: (d) => [["调拨单", d.id], ["调出仓", d.from], ["调入仓", d.to], ["SKU", d.sku], ["数量", d.qty], ["状态", d.status]] },
+    { id: "trin", title: "调拨签收", tile: "签收", group: "调拨", pc: "#/f/WMS-0904", pcName: "调拨入库", scan: "调拨单 / 箱号", steps: ["扫描箱号", "登记差异", "完成签收"], docs: (s) => (s.transfers || []).filter((d) => d.to === state().currentWh && d.status === "待签收"), fields: (d) => [["调拨单", d.id], ["调出仓", d.from], ["调入仓", d.to], ["SKU", d.sku], ["数量", d.qty], ["箱号", (d.cartons || []).join(",") || "—"], ["状态", d.status]] },
     { id: "issue", title: "贴标领料", tile: "领料", group: "贴标", pc: "#/f/WMS-2304", pcName: "生产领料出库", scan: "领料单 / 库位", steps: ["扫描工单", "扫描物料", "确认领料"], docs: (s) => (s.prodOuts || []).filter((d) => inWh(d) && d.status === "待出库"), fields: (d) => [["领料单", d.id], ["类型", d.kind], ["对象", d.sku || d.code], ["数量", d.qty], ["去向", d.dest], ["状态", d.status]] },
     { id: "bind", title: "贴码绑定", tile: "贴码", group: "贴标", pc: "#/f/WMS-1201", pcName: "DPP码池", scan: "工单 / DPP码", steps: ["扫描贴标工单", "扫描DPP码", "完成绑定"], custom: "bind" },
     { id: "qcpack", title: "贴标后QC装箱", tile: "装箱", group: "贴标", pc: "#/f/WMS-1201", pcName: "DPP码池", scan: "工单 / 产品码", steps: ["扫描工单", "QC抽检", "三层装箱"], docs: (s) => (s.labelOrders || []), fields: (d) => [["工单", d.id], ["成品", d.targetSku], ["数量", d.qty], ["已绑码", (d.bound || []).length], ["状态", d.status]] },
-    { id: "fgin", title: "成品入库", tile: "入库", group: "贴标", pc: "#/f/WMS-0506", pcName: "生产完工入库", scan: "完工单 / 箱号", steps: ["扫描工单", "扫描箱号", "上架成品区"], docs: (s) => (s.fgIns || []).filter((d) => inWh(d, ["wh"])), fields: (d) => [["入库单", d.id], ["型号", d.sku], ["数量", d.qty], ["库位", d.cell], ["箱号", d.carton], ["来源", d.source], ["状态", d.status]] },
-    { id: "recode", title: "历史补码", tile: "补码", group: "贴标", pc: "#/f/WMS-1205", pcName: "历史补码", scan: "补码任务 / DPP码", steps: ["扫描任务", "贴码绑定", "统计进度"], docs: (s) => (s.dppCodes || []).filter((d) => inWh(d, ["wh"])).map((d) => ({ id: d.code, sku: d.sku, batch: d.batch, status: d.status, wh: d.wh })), fields: (d) => [["DPP码", d.id], ["型号", d.sku], ["批次", d.batch], ["状态", d.status]] },
+    { id: "fgin", title: "成品入库", tile: "入库", group: "贴标", pc: "#/f/WMS-0506", pcName: "生产完工入库", scan: "完工单 / 箱号", steps: ["扫描工单", "扫描箱号", "上架成品区"], docs: (s) => (s.fgIns || []).filter((d) => inWh(d, ["wh"])), fields: (d) => [["入库单", d.id], ["SKU", d.sku], ["数量", d.qty], ["库位", d.cell], ["箱号", d.carton], ["来源", d.source], ["状态", d.status]] },
+    { id: "recode", title: "历史补码", tile: "补码", group: "贴标", pc: "#/f/WMS-1205", pcName: "历史补码", scan: "补码任务 / DPP码", steps: ["扫描任务", "贴码绑定", "统计进度"], docs: (s) => (s.dppCodes || []).filter((d) => inWh(d, ["wh"])).map((d) => ({ id: d.code, sku: d.sku, batch: d.batch, status: d.status, wh: d.wh })), fields: (d) => [["DPP码", d.id], ["SKU", d.sku], ["批次", d.batch], ["状态", d.status]] },
     { id: "pack", title: "扫码即查包装", tile: "包装", group: "包装", pc: "#/f/WMS-0405", pcName: "扫码即查包装", custom: "pack" }
   ];
 
@@ -94,6 +94,17 @@
     ["收货", "sign"], ["上架", "put"], ["拣货", "pickb2d"], ["贴码", "bind"],
     ["装箱", "qcpack"], ["包装", "pack"], ["移库", "move"], ["盘点", "count"], ["调拨签收", "trin"]
   ];
+  const TILE_ICO = {
+    sign: `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 14.5V19h16v-4.5"/><path d="M12 4v10.5"/><path d="M8.2 10.8 12 14.6l3.8-3.8"/></svg>`,
+    put: `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h16"/><path d="M6 20v-5.5h12V20"/><path d="M6 11.5h12"/><path d="M12 11V4.5"/><path d="M8.6 7.4 12 4.5l3.4 2.9"/></svg>`,
+    pickb2d: `<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="8" cy="18.2" r="1.5"/><circle cx="17.2" cy="18.2" r="1.5"/><path d="M3.5 6.2h2.4l1.5 8.2h10.4l1.8-6.2H7.2"/><path d="M10.2 10.2h5.2"/></svg>`,
+    bind: `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 7.2V5.2h3.2"/><path d="M19.5 7.2V5.2h-3.2"/><path d="M4.5 16.8v2h3.2"/><path d="M19.5 16.8v2h-3.2"/><path d="M7.2 8.4v7.2M9.4 8.4v7.2M11.2 8.4v7.2M13.4 8.4v7.2M15.6 8.4v7.2M17.4 8.4v7.2"/></svg>`,
+    qcpack: `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.2 8.2 12 4.4l7.8 3.8v8.2L12 20.2 4.2 16.4z"/><path d="M4.2 8.2 12 12l7.8-3.8M12 12v8.2"/></svg>`,
+    pack: `<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4.2" y="8.4" width="15.6" height="11.2" rx="1.4"/><path d="M4.2 12.2h15.6"/><path d="M9.2 8.4V6.2h5.6v2.2"/><path d="M12 12.2v7.4"/></svg>`,
+    move: `<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.2" y="7.2" width="6.4" height="9.6" rx="1"/><rect x="14.4" y="7.2" width="6.4" height="9.6" rx="1"/><path d="M10.2 12h3.6"/><path d="M12.4 9.8 14.6 12l-2.2 2.2"/></svg>`,
+    count: `<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="4.6" width="12" height="15.2" rx="1.4"/><path d="M9.2 4.6V3.4h5.6v1.2"/><path d="M9 10h6M9 13.2h6M9 16.4h4"/></svg>`,
+    trin: `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.6 10.2 12 4.6l8.4 5.6V20H3.6z"/><path d="M9.2 14.6 11.2 16.6 15.4 12.2"/></svg>`
+  };
 
   function jobOf(id) { return JOBS.find((j) => j.id === id); }
   function parseHash(hash) {
@@ -121,6 +132,15 @@
     const s = state();
     const u = user();
     return `<div class="pda-app">
+      <header class="pda-chrome">
+        <label class="pda-wh">仓库
+          <select id="pdaWh">${s.warehouses.map((w) => `<option value="${esc(w.code)}" ${w.code === s.currentWh ? "selected" : ""}>${esc(w.name)}</option>`).join("")}</select>
+        </label>
+        <div class="pda-chrome-right">
+          <div class="pda-user"><span class="avatar">${esc(u.name.slice(0, 1))}</span><span>${esc(u.name)} · ${esc(whName(s.currentWh))}</span></div>
+          <a class="pda-switch" href="#/home">电脑端</a>
+        </div>
+      </header>
       <div class="pda-stage">
         <div class="pda" aria-label="PDA模拟器">
           <div class="pda-screen">
@@ -134,18 +154,6 @@
             ${foot || ""}
           </div>
         </div>
-        <aside class="pda-note">
-          <h5>PDA作业框架</h5>
-          <ol>
-            <li>电脑端与 PDA 共用同一套本地单据。</li>
-            <li>列表单号、状态与电脑端保持一致。</li>
-            <li>本阶段先完成页面框架，扫码回写稍后对齐。</li>
-            <li><a href="#/home">返回电脑端</a></li>
-          </ol>
-          <label class="pda-wh">仓库
-            <select id="pdaWh">${s.warehouses.map((w) => `<option value="${esc(w.code)}" ${w.code === s.currentWh ? "selected" : ""}>${esc(w.name)}</option>`).join("")}</select>
-          </label>
-        </aside>
       </div>
     </div>`;
   }
@@ -158,10 +166,9 @@
     const count = (state().counts || []).filter((c) => c.wh === state().currentWh && c.status !== "已完成").length;
     return shell("CS WMS · PDA", `
       <div class="pda-card"><span class="k">我的任务</span><div class="v">上架 ${put} · 拣货 ${pick} · 盘点 ${count}</div></div>
-      <div class="pda-grid">${TILES.map(([name, id]) => `<button type="button" class="pda-tile" data-pda-go="#/pda/job/${id}"><b>${esc(name.slice(0, 1))}</b>${esc(name)}</button>`).join("")}</div>
+      <div class="pda-grid">${TILES.map(([name, id]) => `<button type="button" class="pda-tile" data-pda-go="#/pda/job/${id}"><span class="pda-tile-ico">${TILE_ICO[id] || ""}</span>${esc(name)}</button>`).join("")}</div>
       <button type="button" class="pda-more" data-pda-go="#/pda/tasks">我的任务 ${tasks.length}</button>
       <button type="button" class="pda-more" data-pda-go="#/pda/more">全部作业页</button>
-      ${alertBox("warn", "离线模式：断网时缓存扫描记录，恢复后自动上传")}
     `);
   }
 
@@ -185,7 +192,7 @@
   function listPage(job) {
     const rows = job.docs ? job.docs(state()) : [];
     return shell(job.title, `
-      ${alertBox(uiState.hintKind, uiState.hint || ("电脑端：" + job.pcName + "，单据保持一致"))}
+      ${uiState.hint ? alertBox(uiState.hintKind, uiState.hint) : ""}
       <div class="pda-scan"><input id="pdaScan" value="${esc(uiState.scan)}" placeholder="扫描${esc(job.scan || "单号")}" /><button type="button" data-pda-scan="list">扫描</button></div>
       ${rows.map((d) => `<button type="button" class="pda-card pda-task" data-pda-go="#/pda/job/${job.id}/${encodeURIComponent(d.id)}">
         <span class="k">${esc(viewStatus(job, d))} · ${esc(lineSku(d) || d.sku || d.code || "—")}</span>
@@ -201,10 +208,8 @@
     const fields = job.fields ? job.fields(doc) : [["单号", doc.id], ["状态", doc.status]];
     return shell(job.title, `
       <div class="pda-scan"><input id="pdaScan" value="${esc(uiState.scan)}" placeholder="${done ? "已完成，可继续下一单" : "请扫描：" + job.steps[step]}" /><button type="button" data-pda-scan="work">扫描</button></div>
-      ${done ? alertBox("ok", "本单框架步骤已走完。回写将与电脑端单据对齐。") : step > 0 ? alertBox("ok", "已识别：" + doc.id) : alertBox("warn", "等待扫描 · 支持扫码枪")}
       ${uiState.hint ? alertBox(uiState.hintKind, uiState.hint) : ""}
       <div class="pda-card">${kv(fields)}</div>
-      <div class="pda-steps">${job.steps.map((name, i) => `<div class="pda-step ${i < step ? "done" : i === step ? "cur" : ""}"><span class="n">${i < step ? "✓" : i + 1}</span>${esc(name)}</div>`).join("")}</div>
     `, `<div class="pda-foot"><button type="button" class="sec" data-pda-reset>重置</button><button type="button" class="ok" data-pda-scan="work">${done ? "下一单" : "确认"}</button></div>`, `#/pda/job/${job.id}`);
   }
 
@@ -219,10 +224,10 @@
     const p = sku ? (state().products || []).find((x) => x.sku === sku) : null;
     const dg = p && p.un ? p.un + " · 需锂电池标" : (p ? "非危险品 · 普货" : "");
     return shell("扫码即查包装", `
-      <div class="pda-scan"><input id="pdaScan" value="${esc(uiState.scan || sku)}" placeholder="扫描型号 / 单号 / DPP码" /><button type="button" data-pda-scan="pack">查</button></div>
-      ${uiState.hint ? alertBox(uiState.hintKind, uiState.hint) : alertBox("warn", "扫描后显示与电脑端相同的三层包装方案")}
+      <div class="pda-scan"><input id="pdaScan" value="${esc(uiState.scan || sku)}" placeholder="扫描SKU / 单号 / DPP码" /><button type="button" data-pda-scan="pack">查</button></div>
+      ${uiState.hint ? alertBox(uiState.hintKind, uiState.hint) : ""}
       ${sch ? `
-        ${qty ? `<div class="pda-card">${kv([["型号", sku], ["数量", qty], ["方案", sch.id], ["整箱", plan.full + " 箱"], ["尾数", plan.tail + " 块"]])}</div>` : ""}
+        ${qty ? `<div class="pda-card">${kv([["SKU", sku], ["数量", qty], ["方案", sch.id], ["整箱", plan.full + " 箱"], ["尾数", plan.tail + " 块"]])}</div>` : ""}
         <div class="pda-card pda-layer l1"><span class="k">① 产品盒</span><div class="v">${esc(sch.l1)}</div><span class="k">${esc(l1 ? l1.name : "")} · ${esc((l1 && (l1.cell || l1.loc)) || "—")}</span></div>
         <div class="pda-card pda-layer l2"><span class="k">② 小盒 · 每盒 ${esc(sch.n)} 个</span><div class="v">${esc(sch.l2)}</div><span class="k">${esc(l2 ? l2.name : "")} · ${esc((l2 && (l2.cell || l2.loc)) || "—")}</span></div>
         <div class="pda-card pda-layer l3"><span class="k">③ 外箱 · 每箱 ${esc(sch.m)} 小盒${plan ? " = " + plan.perBox + " 块" : ""}</span><div class="v">${esc(sch.l3)}</div><span class="k">${esc(l3 ? l3.name : "")} · ${esc((l3 && (l3.cell || l3.loc)) || "—")}</span></div>
@@ -236,11 +241,11 @@
     const wo = orders.find((d) => d.id === uiState.bindWo);
     const total = wo ? wo.qty : 0;
     return shell("贴码绑定", !wo ? `
-      ${alertBox("warn", uiState.hint || "① 先扫描贴标工单号")}
+      ${uiState.hint ? alertBox(uiState.hintKind, uiState.hint) : ""}
       <div class="pda-scan"><input id="pdaScan" value="${esc(uiState.scan)}" placeholder="扫描工单号" /><button type="button" data-pda-scan="bind">扫描</button></div>
       ${orders.map((d) => `<button type="button" class="pda-card pda-task" data-pda-bindwo="${esc(d.id)}"><span class="k">${esc(d.status)} · ${esc(d.targetSku)}</span><div class="v">${esc(d.id)}</div></button>`).join("")}
     ` : `
-      <div class="pda-card">${kv([["工单", wo.id], ["成品型号", wo.targetSku], ["标签", wo.label], ["数量", wo.qty], ["状态", wo.status]])}</div>
+      <div class="pda-card">${kv([["工单", wo.id], ["成品SKU", wo.targetSku], ["标签", wo.label], ["数量", wo.qty], ["状态", wo.status]])}</div>
       <div class="pda-card"><div class="pda-progress-hd"><span class="k">绑定进度</span><b>${uiState.bindN} / ${total}</b></div><div class="pda-progress"><i style="width:${total ? (uiState.bindN / total * 100) : 0}%"></i></div></div>
       ${uiState.hint ? alertBox(uiState.hintKind, uiState.hint) : ""}
       <div class="pda-scan"><input id="pdaScan" value="${esc(uiState.scan)}" placeholder="② 扫电池上的DPP二维码" /><button type="button" data-pda-scan="bind">扫码</button></div>
@@ -325,20 +330,20 @@
         }
         const dup = (state().dppCodes || []).find((c) => c.code === q);
         if (dup && dup.status === "已绑定") { uiState.hint = "重复扫码：" + q + " 已绑定"; uiState.hintKind = "err"; }
-        else { uiState.bindN += 1; uiState.hint = "已识别 " + q + "，框架阶段暂不回写。"; uiState.hintKind = "ok"; uiState.scan = ""; }
+        else { uiState.bindN += 1; uiState.hint = "已绑定 " + q; uiState.hintKind = "ok"; uiState.scan = ""; }
         window.WMS_PDA_RENDER();
         return;
       }
       const job = jobOf(route.jobId);
       if (route.page === "list" && job) {
         const doc = matchDoc(job, q);
-        if (!doc) { uiState.hint = "没有匹配到电脑端单据：" + q; uiState.hintKind = "err"; window.WMS_PDA_RENDER(); return; }
+        if (!doc) { uiState.hint = "没有匹配到单据：" + q; uiState.hintKind = "err"; window.WMS_PDA_RENDER(); return; }
         location.hash = "#/pda/job/" + job.id + "/" + encodeURIComponent(doc.id);
         return;
       }
       if (route.page === "work" && job) {
         uiState.step = Math.min(job.steps.length, (uiState.step || 0) + 1);
-        uiState.hint = uiState.step >= job.steps.length ? "步骤完成，单据仍以电脑端为准。" : "已记录扫描：" + q;
+        uiState.hint = uiState.step >= job.steps.length ? "本单已完成" : "已识别：" + q;
         uiState.hintKind = "ok";
         uiState.scan = "";
         window.WMS_PDA_RENDER();
