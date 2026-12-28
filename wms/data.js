@@ -4,11 +4,14 @@ window.WMS_SEED = function seed() {
     return "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg);
   }
   const warehouses = [
-    { code: "WH755", name: "深圳1仓", type: "成品仓", country: "CN", province: "广东", city: "深圳", address: "深圳市宝安区观澜鸿信工业区3栋4楼", zip: "518110", contact: "郑主管", phone: "0755-28001001", tz: "Asia/Shanghai", attr: "国内仓", pmc: true, defaultShip: true, status: "启用", remark: "国内默认发货仓，具备 PMC 贴标能力", eu: false, modules: "收货/IQC/贴标/出库" },
-    { code: "WH756", name: "深圳2仓", type: "成品仓", country: "CN", province: "广东", city: "深圳", address: "深圳市龙岗区坂田仓储园2号库", zip: "518129", contact: "林薇", phone: "0755-28001002", tz: "Asia/Shanghai", attr: "国内仓", pmc: false, defaultShip: false, status: "启用", remark: "成品存储与出库", eu: false, modules: "存储/出库" },
-    { code: "WH852", name: "香港仓", type: "海外仓", country: "HK", province: "香港", city: "葵涌", address: "香港葵涌货柜码头路18号", zip: "999077", contact: "王芳", phone: "852-21001001", tz: "Asia/Hong_Kong", attr: "海外仓", pmc: false, defaultShip: false, status: "启用", remark: "香港中转仓", eu: false, modules: "存储/出库" },
-    { code: "WH049", name: "德国仓", type: "海外仓", country: "DE", province: "北威州", city: "杜伊斯堡", address: "Duisburg Logistikpark 12", zip: "47051", contact: "张敏", phone: "+49-203-1001", tz: "Europe/Berlin", attr: "海外仓", pmc: false, defaultShip: true, status: "启用", remark: "欧洲默认发货仓，出库需 DPP 校验", eu: true, modules: "存储/出库" },
-    { code: "WH001", name: "美国仓", type: "海外仓", country: "US", province: "CA", city: "Ontario", address: "Ontario Logistics Center", zip: "91761", contact: "Anna K.", phone: "+1-909-1001", tz: "America/Los_Angeles", attr: "海外仓", pmc: false, defaultShip: false, status: "启用", remark: "美国西海岸仓", eu: false, modules: "存储/出库" }
+    { code: "WH755", name: "深圳1仓", type: "综合仓", country: "CN", province: "广东", city: "深圳", address: "深圳市宝安区观澜鸿信工业区3栋4楼", zip: "518110", contact: "郑主管", phone: "0755-28001001", tz: "Asia/Shanghai", attr: "国内仓", pmc: true, defaultShip: true, status: "启用", remark: "国内默认发货仓，具备 PMC 贴标能力", eu: false, shipAddress: "深圳市宝安区观澜鸿信工业区3栋4楼", modules: "收货/IQC/上架/存储/贴标/拣货/出库/调拨/退货/盘点" },
+    { code: "WH756", name: "深圳2仓", type: "成品仓", country: "CN", province: "广东", city: "深圳", address: "深圳市龙岗区坂田仓储园2号库", zip: "518129", contact: "林薇", phone: "0755-28001002", tz: "Asia/Shanghai", attr: "国内仓", pmc: false, defaultShip: false, status: "启用", remark: "成品存储与出库", eu: false, shipAddress: "深圳市龙岗区坂田仓储园2号库", modules: "收货/上架/存储/拣货/出库/调拨/盘点" },
+    { code: "WH755M", name: "深圳物料仓", type: "物料仓", country: "CN", province: "广东", city: "深圳", address: "深圳市宝安区观澜物料仓1号库", zip: "518110", contact: "周物料", phone: "0755-28001003", tz: "Asia/Shanghai", attr: "国内仓", pmc: false, defaultShip: false, status: "启用", remark: "包材与物料存储", eu: false, shipAddress: "深圳市宝安区观澜物料仓1号库", modules: "收货/存储/出库/盘点" },
+    { code: "WH755T", name: "深圳贴纸仓", type: "贴纸仓", country: "CN", province: "广东", city: "深圳", address: "深圳市宝安区观澜贴纸仓1号库", zip: "518110", contact: "孙贴纸", phone: "0755-28001004", tz: "Asia/Shanghai", attr: "国内仓", pmc: false, defaultShip: false, status: "启用", remark: "标签贴纸存储", eu: false, shipAddress: "深圳市宝安区观澜贴纸仓1号库", modules: "收货/存储/出库/盘点" },
+    { code: "WH852", name: "香港仓", type: "海外仓", country: "HK", province: "香港", city: "葵涌", address: "香港葵涌货柜码头路18号", zip: "999077", contact: "王芳", phone: "852-21001001", tz: "Asia/Hong_Kong", attr: "海外仓", pmc: false, defaultShip: false, status: "启用", remark: "香港中转仓", eu: false, shipAddress: "香港葵涌货柜码头路18号", modules: "收货/上架/存储/拣货/出库/调拨/退货/盘点" },
+    { code: "WH049", name: "德国仓", type: "海外仓", country: "DE", province: "北威州", city: "杜伊斯堡", address: "Duisburg Logistikpark 12", zip: "47051", contact: "张敏", phone: "+49-203-1001", tz: "Europe/Berlin", attr: "海外仓", pmc: false, defaultShip: true, status: "启用", remark: "欧洲仓，出库需 DPP 强校验", eu: true, shipAddress: "Duisburg Logistikpark 12", modules: "收货/上架/存储/拣货/出库/调拨/退货/盘点" },
+    { code: "WH001", name: "美国仓", type: "海外仓", country: "US", province: "CA", city: "Ontario", address: "Ontario Logistics Center", zip: "91761", contact: "Anna K.", phone: "+1-909-1001", tz: "America/Los_Angeles", attr: "海外仓", pmc: false, defaultShip: false, status: "启用", remark: "美国西海岸仓", eu: false, shipAddress: "Ontario Logistics Center", modules: "收货/上架/存储/拣货/出库/调拨/退货/盘点" },
+    { code: "WH048", name: "波兰仓", type: "海外仓", country: "PL", province: "Mazowieckie", city: "Warsaw", address: "Warsaw Logistics Park 8", zip: "00-001", contact: "Piotr Nowak", phone: "+48-22-1001", tz: "Europe/Warsaw", attr: "海外仓", pmc: false, defaultShip: false, status: "启用", remark: "欧盟仓，出库需 DPP 强校验", eu: true, shipAddress: "Warsaw Logistics Park 8", modules: "收货/上架/存储/拣货/出库/调拨/退货/盘点" }
   ];
   const zonePlan = [
     ["RCV", "收货区", "RCV", false, false, "常温", "常规"],
@@ -19,7 +22,8 @@ window.WMS_SEED = function seed() {
   ];
   const extraZones = {
     WH755: [["LBL", "贴标区", "LBL"], ["PKG", "包装区", "PKG"], ["NG", "不良品区", "NG"], ["DG", "危险品隔离区", "DG"], ["RTN", "退货区", "RTN"]],
-    WH049: [["DG", "危险品隔离区", "DG"]]
+    WH049: [["DG", "危险品隔离区", "DG"]],
+    WH048: [["DG", "危险品隔离区", "DG"]]
   };
   const zoneTypeName = { RCV: "收货区", IQC: "待检区", STO: "存储区", PCK: "拣货区", SHP: "发货暂存区", LBL: "贴标区", PKG: "包装区", NG: "不良品区", DG: "危险品隔离区", RTN: "退货区" };
   const zones = [];
@@ -164,7 +168,8 @@ window.WMS_SEED = function seed() {
     currentUserId: "u-mgr",
     currentWh: "WH755",
     warehouses, zones, locations, products, dg, materials, schemes, inventory,
-    whTypes: ["成品仓", "海外仓", "其他仓库"],
+    whTypes: ["综合仓", "成品仓", "物料仓", "贴纸仓", "海外仓"],
+    whModules: ["收货", "IQC", "上架", "存储", "贴标", "拣货", "出库", "调拨", "退货", "盘点"],
     zoneTypes: ["收货区", "待检区", "存储区", "OEM存储区", "拣货区", "贴标区", "包装区", "发货暂存区", "不良品区", "退货区", "危险品隔离区"],
     locTypes: ["整箱位", "散件位", "托盘位", "地堆位"],
     matCategories: ["内衬/胶盘", "产品包装盒", "小包装盒", "大外箱"],

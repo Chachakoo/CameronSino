@@ -47,8 +47,8 @@
   function linkBtn(label, attrs, bad) {
     return { html: `<button type="button" class="linkish${bad ? " bad" : ""}" ${attrs}>${label}</button>` };
   }
-  function rememberScroll() { uiState.modalScroll = window.scrollY || 0; }
-  function restoreScroll() { window.scrollTo(0, uiState.modalScroll || 0); }
+  function rememberScroll() { uiState.modalScroll = window.WMS_UI && WMS_UI.pageScrollY ? WMS_UI.pageScrollY() : (window.scrollY || 0); }
+  function restoreScroll() { const y = uiState.modalScroll || 0; if (window.WMS_UI && WMS_UI.pageScrollTo) WMS_UI.pageScrollTo(y); else window.scrollTo(0, y); }
   function pageModals(extra) {
     return `${extra || ""}${uiState.discardOpen ? kit().confirmModal({ title: "放弃未保存内容", message: "当前填写内容尚未保存。关闭后这些修改将丢失，且无法恢复。", okText: "放弃修改", danger: true }) : ""}${uiState.confirm ? kit().confirmModal(uiState.confirm) : ""}`;
   }
@@ -135,7 +135,7 @@
       ${pager("fg", info)}</div>${pageModals(form || detail)}`);
   }
 
-  const PO_HASH = { "WMS-2201": "待到货", "WMS-2202": "待到货", "WMS-2203": "待收货", "WMS-2205": "待上架" };
+  const PO_HASH = { "WMS-2201": "待到货", "WMS-2202": "待到货", "WMS-2203": "待收货", "WMS-2204": "待IQC", "WMS-2205": "待上架" };
   const SO_HASH = { "WMS-2301": "B2B", "WMS-2302": "B2D", "WMS-2303": "FBA" };
   const PL_HASH = { "WMS-2304": { tab: "docs", status: "待出库" }, "WMS-2305": { tab: "docs", status: "待出库" }, "WMS-2306": { tab: "docs", status: "已出库" } };
   let lastFlowHash = "";
@@ -248,7 +248,7 @@
            <div class="kv-grid">${kvItem("DG 校验", esc((WMS_OPS.dgCheck(S(), actDoc.sku).note)))}${kvItem("DPP 要求", WMS_OPS.euNeedsCode(S(), actDoc.wh, actDoc.dest) ? "必须扫已绑定码" : "本单不强制")}</div>`
         : act.step === "待出库确认"
           ? `<div class="form-grid">${actDoc.type === "B2D" ? field("soWeight", "称重克数", "", false) : ""}</div><p class="muted">${actDoc.type === "B2D" ? "称重差异超过 5% 会拦截。" : "确认装箱方案、整箱尾箱和箱规后进入交接。"}</p>`
-          : `<p class="muted">确认后${act.step === "待交接" ? "扣减可用库存并完成交接" : "进入出库复核"}。</p>`,
+          : `<p class="muted">确认后${act.step === "待交接" ? "扣减已锁定库存并完成交接" : "锁定可用库存并进入出库复核"}。</p>`,
       footer: `<button type="button" class="btn secondary" id="soActCancel">取消</button><button type="button" class="btn" id="soActSave">确认</button>`
     }) : "";
     const detail = view ? kit().modal({
@@ -266,7 +266,7 @@
       return `<tr><td>${esc(r.no)}</td><td>${esc(r.type)}</td><td>${esc(r.customer || "—")}</td><td>${esc(whName(r.wh))}</td><td>${esc(r.dest || "—")}</td><td>${esc(r.sku)}</td><td>${esc(dimText(r).bizType)}</td><td>${esc(dimText(r).custCode)}</td><td class="num">${r.qty}</td><td>${statusTag(r.step)}</td><td>${kit().ops(actions)}</td></tr>`;
     });
     const soTabs = `<div class="tabs" role="tablist">${[["", "全部"], ["B2B", "B2B出库"], ["B2D", "B2D出库"], ["FBA", "FBA出库"]].map(([k, n]) => `<button type="button" class="tab ${uiState.soType === k ? "active" : ""}" data-sotab="${k}">${n}</button>`).join("")}</div>`;
-    return head("WMS-0820", `<p class="note">当前销售订单仍由 PMC 打包发货、ERP 扣减库存。本页作为仓库履约预留入口，示例作业用于验证后续流程。</p><div class="list-card">${soTabs}
+    return head("WMS-0820", `<p class="note">仓库按拣货、复核、确认、交接完成销售出库。拣货时锁定可用库存，交接后扣减锁定库存。</p><div class="list-card">${soTabs}
       <div class="filters"><input id="soQ" placeholder="出库单 / 客户 / SKU" value="${esc(uiState.soQ)}" />
         <select id="soType"><option value="">全部类型</option>${["B2B", "B2D", "FBA"].map((x) => `<option ${uiState.soType === x ? "selected" : ""}>${x}</option>`).join("")}</select>
         <select id="soStatus"><option value="">全部状态</option>${["待拣货", "待复核", "待出库确认", "待交接", "已出库"].map((x) => `<option ${uiState.soStatus === x ? "selected" : ""}>${x}</option>`).join("")}</select>
@@ -397,7 +397,7 @@
         <button type="button" class="btn" id="trSearch">查询</button><button type="button" class="btn secondary" id="trReset">重置</button></div>
       <div class="table-wrap"><table><thead><tr>${["调拨单", "调出仓", "调入仓", "SKU", "商品类型", "客户标", "数量", "状态", "节点", "箱号", "操作"].map((h) => `<th>${h}</th>`).join("")}</tr></thead>
       <tbody>${pack.rows.join("") || `<tr><td colspan="11">${ui().emptyHtml("没有待出库调拨单", "调拨单审批后在此出库，库存转入目的仓在途。")}</td></tr>`}</tbody></table></div>
-      ${pager("tr", pack.info)}</div>`);
+      ${pager("tr", pack.info)}</div>${pageModals()}`);
   }
 
   function transferTransitPage() {
@@ -486,7 +486,7 @@
         <button type="button" class="btn" id="vrSearch">查询</button><button type="button" class="btn secondary" id="vrReset">重置</button></div>
       <div class="table-wrap"><table><thead><tr>${["退货单", "SKU", "商品类型", "客户标", "数量", "状态", "操作"].map((h) => `<th>${h}</th>`).join("")}</tr></thead>
       <tbody>${rows.join("") || `<tr><td colspan="7">${ui().emptyHtml("还没有供应商退货单", "先在不良品管理里选择退供应商。")}</td></tr>`}</tbody></table></div>
-      ${pager("vr", info)}</div>`);
+      ${pager("vr", info)}</div>${pageModals()}`);
   }
 
   function reportPage(id) {
@@ -704,6 +704,7 @@
     "#/f/WMS-2201": purchasePage,
     "#/f/WMS-2202": purchasePage,
     "#/f/WMS-2203": purchasePage,
+    "#/f/WMS-2204": purchasePage,
     "#/f/WMS-2205": purchasePage,
     "#/f/WMS-2301": salesPage,
     "#/f/WMS-2302": salesPage,

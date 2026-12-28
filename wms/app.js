@@ -24,8 +24,26 @@
   let confirmTimer = null;
   let escArmed = false;
   let lastHash = "";
+  let lastPcHash = "#/home";
+  try {
+    const savedPc = sessionStorage.getItem("cs-wms-pc-hash");
+    if (savedPc && savedPc.indexOf("#/pda") !== 0) lastPcHash = savedPc;
+  } catch (err) {}
 
   const $ = (sel, root) => (root || document).querySelector(sel);
+  function pageScroller() {
+    return document.querySelector("body.app-shell .main");
+  }
+  function pageScrollY() {
+    const el = pageScroller();
+    return el ? el.scrollTop : (window.scrollY || 0);
+  }
+  function pageScrollTo(y) {
+    const top = y || 0;
+    const el = pageScroller();
+    if (el) el.scrollTop = top;
+    else window.scrollTo(0, top);
+  }
   function esc(v) {
     return String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   }
@@ -271,7 +289,7 @@
         <label class="top-select"><span>用户</span><select id="user">${state.users.map((u) => `<option value="${u.id}" ${u.id === state.currentUserId ? "selected" : ""}>${esc(u.name)} · ${esc(u.role)}</option>`).join("")}</select></label>
         <button class="btn secondary" id="reset">恢复示例</button>
         <div class="user-chip"><span class="avatar">${esc(user.name.slice(0, 1))}</span><span>${esc(user.name)} · ${esc(user.role === "主管" && state.homeScope === "ALL" && ((location.hash || "#/home") === "#/home" || location.hash === "#/f/WMS-2001") ? "全部仓库" : whName(state.currentWh))}</span></div>
-        <a class="btn secondary top-pda" href="#/pda">PDA作业</a>
+        <a class="btn secondary top-pda" href="#/pda" data-enter-pda>PDA作业</a>
       </header>
       <div class="layout">
         <nav class="sidebar ${navOpen ? "open" : ""}" aria-label="业务模块">
@@ -618,12 +636,14 @@
   function bind() {
     if (window.WMS_PDA && WMS_PDA.isHash(location.hash || "")) {
       document.body.classList.add("pda-mode");
+      document.body.classList.remove("app-shell");
       window.WMS_PDA_RENDER = () => { state = WMS.load(); render(); };
       WMS_PDA.bind();
       return;
     }
     if (window.WMS_MODULES && WMS_MODULES.isModuleHash(location.hash || "")) {
       document.body.classList.add("erp-mode");
+      document.body.classList.remove("app-shell");
       WMS_MODULES.bind({ render });
       armButtons();
       return;
@@ -656,7 +676,7 @@
       if (next === "ops" || next === "pmc") location.hash = WMS_MODULES.defaultHash(next);
       else location.hash = "#/home";
     };
-    $("#reset").onclick = () => { state = WMS.reset(); whEdit = null; if (window.WMS_MASTER_RESET) window.WMS_MASTER_RESET(); if (window.WMS_STOCK_RESET) window.WMS_STOCK_RESET(); if (window.WMS_FLOW_RESET) window.WMS_FLOW_RESET(); if (window.WMS_RMA_RESET) window.WMS_RMA_RESET(); if (window.WMS_OTHER_RESET) window.WMS_OTHER_RESET(); if (window.WMS_BASE_RESET) window.WMS_BASE_RESET(); flash = { text: "已恢复示例数据" }; render(); };
+    $("#reset").onclick = () => { state = WMS.reset(); whEdit = null; if (window.WMS_MASTER_RESET) window.WMS_MASTER_RESET(); if (window.WMS_STOCK_RESET) window.WMS_STOCK_RESET(); if (window.WMS_FLOW_RESET) window.WMS_FLOW_RESET(); if (window.WMS_RMA_RESET) window.WMS_RMA_RESET(); if (window.WMS_OTHER_RESET) window.WMS_OTHER_RESET(); if (window.WMS_BASE_RESET) window.WMS_BASE_RESET(); if (window.WMS_DPP_RESET) window.WMS_DPP_RESET(); flash = { text: "已恢复示例数据" }; render(); };
     const menuBtn = $("#menuBtn");
     if (menuBtn) menuBtn.onclick = () => { navOpen = !navOpen; render(); };
     document.querySelectorAll("[data-nav-toggle]").forEach((btn) => {
@@ -959,6 +979,13 @@
       save: (text) => saveAndRender(text || "已保存"),
       fail: (message) => { flash = { text: message, err: true }; render(); }
     });
+    if (window.WMS_DPP_BIND) window.WMS_DPP_BIND({
+      state: () => state,
+      run,
+      render,
+      save: (text) => saveAndRender(text || "已保存"),
+      fail: (message) => { flash = { text: message, err: true }; render(); }
+    });
     document.querySelectorAll(".filters input, .toolbar input, #locCodeQ").forEach((input) => {
       input.onkeydown = (ev) => {
         if (ev.key !== "Enter") return;
@@ -990,6 +1017,46 @@
     armButtons();
   }
 
+  function isPdaHash(hash) {
+    return String(hash || "").indexOf("#/pda") === 0;
+  }
+  function rememberPcHash(hash) {
+    const next = hash || "#/home";
+    if (isPdaHash(next)) return;
+    lastPcHash = next;
+    try { sessionStorage.setItem("cs-wms-pc-hash", next); } catch (err) {}
+  }
+  function pcHash() {
+    return lastPcHash && !isPdaHash(lastPcHash) ? lastPcHash : "#/home";
+  }
+  function blockedByDraft() {
+    if (!(whEdit && formDirty())) return false;
+    flash = { text: "仓库表单有未保存内容。请先保存或取消。", err: true };
+    render();
+    return true;
+  }
+  function leavePda(nextHash) {
+    if (blockedByDraft()) return;
+    const explicit = typeof nextHash === "string" ? nextHash : "";
+    const next = explicit && !isPdaHash(explicit) ? explicit : pcHash();
+    if ((location.hash || "#/home") !== next) location.hash = next;
+    render();
+  }
+  function enterPda(nextHash) {
+    if (blockedByDraft()) return;
+    if (!isPdaHash(location.hash)) rememberPcHash(location.hash || "#/home");
+    const next = isPdaHash(nextHash) ? nextHash : "#/pda";
+    if ((location.hash || "#/home") !== next) location.hash = next;
+    render();
+  }
+  function viewMatchesHash() {
+    const wantPda = isPdaHash(location.hash);
+    return wantPda === !!document.querySelector(".pda-app");
+  }
+  function syncView() {
+    if (!viewMatchesHash()) render();
+  }
+
   function render() {
     if ((location.hash || "") === "#/f/WMS-2102") {
       location.hash = "#/f/WMS-0401";
@@ -1012,26 +1079,39 @@
       location.hash = hash === "#/f/WMS-0204" ? "#/pda/tasks" : "#/pda";
       return;
     }
-    if (window.WMS_PDA && WMS_PDA.isHash(hash)) {
+    if ((hash || "").indexOf("#/pda") === 0) {
       document.body.classList.add("pda-mode");
       document.body.classList.remove("erp-mode");
+      document.body.classList.remove("app-shell");
       document.title = "PDA作业 · 仓库管理 WMS";
-      document.getElementById("app").innerHTML = WMS_PDA.render(hash);
-      bind();
+      try {
+        if (!window.WMS_PDA) throw new Error("PDA 模块未能加载");
+        document.getElementById("app").innerHTML = WMS_PDA.render(hash);
+        bind();
+      } catch (err) {
+        document.getElementById("app").innerHTML = `<div class="pda-app"><header class="pda-chrome"><a class="pda-switch" href="${esc(pcHash())}">返回电脑端</a></header><div class="pda-stage"><div class="pda-card"><span class="k">PDA 页面打开失败</span><div class="v">${esc((err && err.message) || "未知错误")}</div></div></div></div>`;
+        document.querySelectorAll(".pda-switch").forEach((el) => {
+          el.onclick = (ev) => { ev.preventDefault(); leavePda(); };
+        });
+      }
       lastHash = hash;
       return;
     }
     document.body.classList.remove("pda-mode");
+    rememberPcHash(hash);
     if (window.WMS_MODULES && WMS_MODULES.isModuleHash(hash)) {
       const view = WMS_MODULES.shell(hash);
       document.body.classList.add("erp-mode");
+      document.body.classList.remove("app-shell");
       document.title = view.title;
       document.getElementById("app").innerHTML = view.html;
       bind();
+      rememberPcHash(hash);
       lastHash = hash;
       return;
     }
     document.body.classList.remove("erp-mode");
+    document.body.classList.add("app-shell");
     const known = hash === "#/barcodes" || pages[hash] || (window.WMS_PAGES && window.WMS_PAGES[hash]);
     const page = hash === "#/barcodes" ? (window.WMS_PAGES && window.WMS_PAGES["#/f/WMS-0308"]) || home : (pages[hash] || (window.WMS_PAGES && window.WMS_PAGES[hash]) || notFound);
     if (!known && hash !== "#/home" && hash !== "") {
@@ -1046,7 +1126,16 @@
       flash = { text: "页面打开失败：" + ((err && err.message) || "未知错误"), err: true };
       html = layout("页面打开失败", "", `<div class="panel">${emptyHtml("当前页面未能打开", "请刷新后重试，或返回其他菜单。")}</div>`);
     }
+    const samePage = lastHash === hash;
+    const prevMain = document.querySelector(".main");
+    const prevSide = document.querySelector(".sidebar");
+    const mainScroll = samePage && prevMain ? prevMain.scrollTop : 0;
+    const sideScroll = prevSide ? prevSide.scrollTop : 0;
     document.getElementById("app").innerHTML = html;
+    const nextMain = document.querySelector(".main");
+    const nextSide = document.querySelector(".sidebar");
+    if (nextMain) nextMain.scrollTop = mainScroll;
+    if (nextSide) nextSide.scrollTop = sideScroll;
     bind();
     alignNumbers();
     scheduleFlashClear();
@@ -1059,6 +1148,7 @@
       const bad = $(".invalid");
       if (bad) { bad.focus(); bad.scrollIntoView({ block: "center" }); }
     }
+    rememberPcHash(hash);
     lastHash = hash;
     const activeNav = document.querySelector(".nav-l3.active, .nav-l2.active");
     if (activeNav) activeNav.scrollIntoView({ block: "nearest" });
@@ -1071,9 +1161,26 @@
     "#/inbound": inbound, "#/opening": opening, "#/inventory": inventory, "#/ledger": ledger,
     "#/adjust": adjust, "#/audit": auditPage
   };
-  window.WMS_UI = { layout, table, esc, statusTag, state: () => state, dangerAction, emptyHtml, confirmKey: () => confirmKey };
+  window.WMS_UI = { layout, table, esc, statusTag, state: () => state, dangerAction, emptyHtml, confirmKey: () => confirmKey, pageScrollY, pageScrollTo };
+  window.WMS_PC_HASH = pcHash;
+  window.WMS_LEAVE_PDA = leavePda;
+  window.WMS_ENTER_PDA = enterPda;
+  window.WMS_UI_RENDER = () => { state = WMS.load(); render(); };
+  document.addEventListener("click", (event) => {
+    if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    const link = event.target && event.target.closest ? event.target.closest("a[href]") : null;
+    if (!link) return;
+    const href = link.getAttribute("href") || "";
+    if (href.charAt(0) !== "#") return;
+    const enter = link.classList.contains("top-pda") || link.hasAttribute("data-enter-pda") || href.indexOf("#/pda") === 0;
+    const leave = link.classList.contains("pda-switch") || link.hasAttribute("data-leave-pc");
+    if (!enter && !leave) return;
+    event.preventDefault();
+    if (enter) enterPda(href);
+    else leavePda(href);
+  }, true);
   let revertingHash = false;
-  window.addEventListener("hashchange", () => {
+  window.addEventListener("hashchange", (event) => {
     if (revertingHash) { revertingHash = false; return; }
     if (whEdit && formDirty()) {
       revertingHash = true;
@@ -1082,7 +1189,24 @@
       render();
       return;
     }
-    flash = null; navOpen = false; lastNavHash = null; searchText = ""; whEdit = null; whErrors = {}; whDraft = null; confirmKey = ""; if (window.WMS_MODULES) window.WMS_MODULES.resetView(); if (window.WMS_MASTER_RESET) window.WMS_MASTER_RESET(); if (window.WMS_STOCK_RESET) window.WMS_STOCK_RESET(); if (window.WMS_FLOW_RESET) window.WMS_FLOW_RESET(); if (window.WMS_RMA_RESET) window.WMS_RMA_RESET(); if (window.WMS_OTHER_RESET) window.WMS_OTHER_RESET(); if (window.WMS_ARCH_RESET) window.WMS_ARCH_RESET(); if (window.WMS_BASE_RESET) window.WMS_BASE_RESET(); if (window.WMS_PDA) window.WMS_PDA.resetView(); if (window.WMS_HOME) window.WMS_HOME.resetView(); if (window.WMS_SCAN) window.WMS_SCAN.resetView(); render();
+    flash = null; navOpen = false; lastNavHash = null; searchText = ""; whEdit = null; whErrors = {}; whDraft = null; confirmKey = "";
+    try {
+      if (window.WMS_MODULES) window.WMS_MODULES.resetView();
+      if (window.WMS_MASTER_RESET) window.WMS_MASTER_RESET();
+      if (window.WMS_STOCK_RESET) window.WMS_STOCK_RESET();
+      if (window.WMS_FLOW_RESET) window.WMS_FLOW_RESET();
+      if (window.WMS_RMA_RESET) window.WMS_RMA_RESET();
+      if (window.WMS_OTHER_RESET) window.WMS_OTHER_RESET();
+      if (window.WMS_ARCH_RESET) window.WMS_ARCH_RESET();
+      if (window.WMS_BASE_RESET) window.WMS_BASE_RESET();
+      if (window.WMS_DPP_RESET) window.WMS_DPP_RESET();
+      if (window.WMS_PDA) window.WMS_PDA.resetView();
+      if (window.WMS_HOME) window.WMS_HOME.resetView();
+      if (window.WMS_SCAN) window.WMS_SCAN.resetView(event);
+    } finally {
+      render();
+      requestAnimationFrame(syncView);
+    }
   });
   if (!location.hash) location.hash = "#/home";
   render();

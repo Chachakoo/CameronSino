@@ -70,8 +70,8 @@
   function linkBtn(label, attrs, bad) {
     return { html: `<button type="button" class="linkish${bad ? " bad" : ""}" ${attrs}>${label}</button>` };
   }
-  function rememberScroll() { uiState.modalScroll = window.scrollY || 0; }
-  function restoreScroll() { window.scrollTo(0, uiState.modalScroll || 0); }
+  function rememberScroll() { uiState.modalScroll = window.WMS_UI && WMS_UI.pageScrollY ? WMS_UI.pageScrollY() : (window.scrollY || 0); }
+  function restoreScroll() { const y = uiState.modalScroll || 0; if (window.WMS_UI && WMS_UI.pageScrollTo) WMS_UI.pageScrollTo(y); else window.scrollTo(0, y); }
   function pageModals(extra) {
     return `${extra || ""}${uiState.discardOpen ? kit().confirmModal({ title: "放弃未保存内容", message: "当前填写内容尚未保存。关闭后这些修改将丢失，且无法恢复。", okText: "放弃修改", danger: true }) : ""}${uiState.confirm ? kit().confirmModal(uiState.confirm) : ""}`;
   }
@@ -119,7 +119,6 @@
     "WMS-2501": { dim: "仓库" },
     "WMS-2502": { dim: "SKU" },
     "WMS-2503": { dim: "批次" },
-    "WMS-2204": { dim: "明细", status: "qc_hold" },
     "WMS-2509": { dim: "明细", open: true }
   };
   let lastStockHash = "";
@@ -657,7 +656,7 @@
   }
 
   function bind(ctx) {
-    if (!/^#\/f\/WMS-06|^#\/f\/WMS-25|^#\/f\/WMS-2204/.test(location.hash || "")) return;
+    if (!/^#\/f\/WMS-06|^#\/f\/WMS-25/.test(location.hash || "")) return;
     const rerender = () => ctx.render();
     const click = (id, fn) => { const el = document.getElementById(id); if (el) el.onclick = fn; };
     document.querySelectorAll("[data-spage]").forEach((btn) => {
@@ -833,7 +832,7 @@
       window.WMS_STOCK_MODAL_ESC = true;
       document.addEventListener("keydown", (ev) => {
         if (ev.key !== "Escape") return;
-        if (!/^#\/f\/WMS-06|^#\/f\/WMS-25|^#\/f\/WMS-2204/.test(location.hash || "")) return;
+        if (!/^#\/f\/WMS-06|^#\/f\/WMS-25/.test(location.hash || "")) return;
         if (!document.querySelector(".modal-mask")) return;
         if (uiState.discardOpen || uiState.confirm) {
           uiState.discardOpen = false;
@@ -867,7 +866,6 @@
     "#/f/WMS-2501": queryPage,
     "#/f/WMS-2502": queryPage,
     "#/f/WMS-2503": queryPage,
-    "#/f/WMS-2204": queryPage,
     "#/f/WMS-2504": movePage,
     "#/f/WMS-2505": countPage,
     "#/f/WMS-2506": countPage,

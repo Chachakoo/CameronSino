@@ -75,7 +75,14 @@
     const name = String(payload.name || "").trim();
     if (!code) throw new Error("请填写仓库编码");
     if (!name) throw new Error("请填写仓库名称");
+    if (!payload.country) throw new Error("请填写国家");
+    if (!payload.tz) throw new Error("请填写时区");
+    if (!String(payload.shipAddress || payload.address || "").trim()) throw new Error("请填写默认发货地址");
     if (isNew && state.warehouses.some((w) => w.code === code)) throw new Error("仓库编码已存在");
+    const modules = Array.isArray(payload.modules)
+      ? payload.modules.filter(Boolean).join("/")
+      : String(payload.modules || "").trim();
+    if (!modules) throw new Error("请至少启用一个模块");
     if (payload.defaultShip) {
       state.warehouses.forEach((w) => {
         if (w.attr === payload.attr && w.code !== code) w.defaultShip = false;
@@ -85,7 +92,9 @@
       name, type: payload.type, country: payload.country, province: payload.province, city: payload.city,
       address: payload.address, zip: payload.zip, contact: payload.contact, phone: payload.phone, tz: payload.tz,
       attr: payload.attr, pmc: !!payload.pmc, defaultShip: !!payload.defaultShip, status: payload.status || "启用",
-      remark: payload.remark || "", eu: payload.country === "DE" || payload.eu === true, modules: payload.type
+      remark: payload.remark || "", eu: payload.eu === true || payload.eu === "是",
+      shipAddress: String(payload.shipAddress || payload.address || "").trim(),
+      modules
     };
     if (isNew) {
       state.warehouses.push(Object.assign({ code }, patch));

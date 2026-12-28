@@ -40,11 +40,51 @@
       { id: "MOCN-261223-01", sourceSku: "CS-18650-3000", targetSku: "CS-18650-3000", qty: 24, label: "CS标", status: "待备料", due: "2026-12-26", bound: [] }
     ];
     state.dppCodes = [
-      { code: "CS18650-000101", sku: "CS-18650-3000", batch: "HL-20261002-009", status: "已绑定", wh: "WH049", order: "" },
-      { code: "CS18650-000102", sku: "CS-18650-3000", batch: "HL-20261002-009", status: "已绑定", wh: "WH049", order: "" },
-      { code: "CS18650-000103", sku: "CS-18650-3000", batch: "HL-20261002-009", status: "已绑定", wh: "WH049", order: "" },
-      { code: "CS18650-000104", sku: "CS-18650-3000", batch: "HL-20261201-001", status: "已绑定", wh: "WH755", order: "" }
+      { code: "CS18650-000101", sku: "CS-18650-3000", batch: "HL-20261002-009", status: "已绑定", wh: "WH049", order: "", segment: "SEG-2610-01" },
+      { code: "CS18650-000102", sku: "CS-18650-3000", batch: "HL-20261002-009", status: "已绑定", wh: "WH049", order: "", segment: "SEG-2610-01" },
+      { code: "CS18650-000103", sku: "CS-18650-3000", batch: "HL-20261002-009", status: "已绑定", wh: "WH049", order: "", segment: "SEG-2610-01" },
+      { code: "CS18650-000104", sku: "CS-18650-3000", batch: "HL-20261201-001", status: "已绑定", wh: "WH755", order: "", segment: "SEG-2612-01" },
+      { code: "CS18650-000105", sku: "CS-18650-3000", batch: "HL-20261201-001", status: "已绑定", wh: "WH755", order: "", segment: "SEG-2612-01" },
+      { code: "CS18650-000106", sku: "CS-18650-3000", batch: "HL-20261201-001", status: "已绑定", wh: "WH755", order: "", segment: "SEG-2612-01" },
+      { code: "CS18650-000107", sku: "CS-18650-3000", batch: "HL-20261201-001", status: "已绑定", wh: "WH755", order: "", segment: "SEG-2612-01" },
+      { code: "CS18650-000201", sku: "CS-18650-3000", batch: "HL-20261220-003", status: "已打印", wh: "WH755", order: "", segment: "SEG-2612-02" },
+      { code: "CS18650-000202", sku: "CS-18650-3000", batch: "HL-20261220-003", status: "未使用", wh: "WH755", order: "", segment: "SEG-2612-02" },
+      { code: "CS21700-000301", sku: "CS-21700-5000", batch: "HL-20261118-002", status: "已出库", wh: "WH049", order: "B2D-3973454", segment: "SEG-2611-01" }
     ];
+    state.dppSegments = [
+      { id: "SEG-2610-01", sku: "CS-18650-3000", start: "CS18650-000101", end: "CS18650-000103", qty: 3, status: "已绑定", applicant: "张敏", time: "2026-10-02 09:12", wh: "WH049" },
+      { id: "SEG-2611-01", sku: "CS-21700-5000", start: "CS21700-000301", end: "CS21700-000301", qty: 1, status: "已出库", applicant: "张敏", time: "2026-11-18 14:08", wh: "WH049" },
+      { id: "SEG-2612-01", sku: "CS-18650-3000", start: "CS18650-000104", end: "CS18650-000107", qty: 4, status: "已绑定", applicant: "林晓", time: "2026-12-01 11:20", wh: "WH755" },
+      { id: "SEG-2612-02", sku: "CS-18650-3000", start: "CS18650-000201", end: "CS18650-000202", qty: 2, status: "进行中", applicant: "Anna K.", time: "2026-12-20 16:40", wh: "WH755" }
+    ];
+    state.dppIntercepts = [
+      { id: "CK-261223-01", order: "B2D-3973454", dest: "PL", eu: true, need: 1, scanned: 0, status: "待处理", wh: "WH049", time: "2026-12-23 10:36" },
+      { id: "CK-261223-02", order: "B2B-CS0511-01", dest: "DE", eu: true, need: 96, scanned: 0, status: "待处理", wh: "WH755", time: "2026-12-23 09:18" },
+      { id: "CK-261220-01", order: "B2D-3973401", dest: "DE", eu: true, need: 2, scanned: 2, status: "已通过", wh: "WH049", time: "2026-12-20 15:02" }
+    ];
+    state.dppBinds = [
+      { code: "CS21700-000301", order: "B2D-3973454", customer: "EU Shop", dest: "PL", time: "2026-12-20 15:08", wh: "WH049", sku: "CS-21700-5000" }
+    ];
+    state.dppEvents = [
+      { code: "CS18650-000088", event: "退货", status: "退回", time: "2026-12-18 11:04", wh: "WH049", synced: "已回写" },
+      { code: "CS18650-000076", event: "报废", status: "报废", time: "2026-12-16 16:22", wh: "WH755", synced: "待重试" }
+    ];
+    state.dppTasks = [
+      { id: "RP-261223-01", wh: "WH049", sku: "CS-18650-3000", stock: 60, done: 3, status: "进行中", time: "2026-12-23 09:00" },
+      { id: "RP-261223-02", wh: "WH048", sku: "CS-21700-5000", stock: 24, done: 0, status: "待打印", time: "2026-12-23 09:10" },
+      { id: "RP-261220-01", wh: "WH049", sku: "CS-21700-5000", stock: 18, done: 18, status: "已完成", time: "2026-12-20 13:40" }
+    ];
+    state.dppLogs = [
+      { page: "WMS-1201", time: "2026-12-23 10:50", event: "DPP系统建型号档案", doc: "SEG-2612-02", result: "成功", cost: "309 ms" },
+      { page: "WMS-1201", time: "2026-12-23 10:43", event: "WMS申请码段", doc: "SEG-2612-02", result: "成功", cost: "102 ms" },
+      { page: "WMS-1201", time: "2026-12-23 10:36", event: "打印", doc: "SEG-2612-02", result: "失败·已入重试队列", cost: "211 ms" },
+      { page: "WMS-1202", time: "2026-12-23 10:50", event: "复核扫码", doc: "B2D-3973454", result: "成功", cost: "211 ms" },
+      { page: "WMS-1202", time: "2026-12-23 10:36", event: "通过/拦截", doc: "B2D-3973454", result: "失败·已入重试队列", cost: "391 ms" },
+      { page: "WMS-1204", time: "2026-12-18 11:04", event: "退货/报废", doc: "CS18650-000088", result: "成功", cost: "214 ms" },
+      { page: "WMS-1204", time: "2026-12-16 16:22", event: "回写DPP状态", doc: "CS18650-000076", result: "失败·已入重试队列", cost: "309 ms" }
+    ];
+    state.fgIns = [];
+    state.prodOuts = [];
     state.wall = { id: "WALL-01", slots: [] };
     state.transferDiffs = [];
     state.b2b = [

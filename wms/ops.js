@@ -217,6 +217,13 @@
     WMS.addStock(state, withDim({ wh: "WH755", zone: finishLoc.zone, cell: finishLoc.code, sku: doc.targetSku, batch: "FG-" + id, status: "available", qty: doc.qty }, finishDim), "贴标成品入库", id);
     doc.status = "已完成";
     doc.carton = cartonId;
+    state.fgIns = state.fgIns || [];
+    if (!state.fgIns.some((row) => row.source === id)) {
+      state.fgIns.unshift(withDim({
+        id: "FG-" + id, sku: doc.targetSku, qty: doc.qty, carton: cartonId, cell: finishLoc.code,
+        status: "已完成", source: id, user: user(state).name, time: WMS.now(), wh: "WH755"
+      }, finishDim));
+    }
     logIface(state, "PMC", "回写", id, "完工 " + doc.qty);
     WMS.audit(state, "贴标完工入库", id, "待QC装箱", cartonId);
   }
@@ -253,11 +260,47 @@
     if (left > 0) throw new Error("可用库存不足");
   }
 
+  function lockForOrder(state, doc) {
+    if (doc.stockLocked) return;
+    const want = dimOf(doc);
+    if (want.bizType === "OEM" && (!want.custCode || want.custCode === "待指定")) throw new Error("OEM 出库必须先指定客户");
+    let left = Number(doc.qty);
+    const takes = [];
+    state.inventory.filter((r) => r.wh === doc.wh && r.sku === doc.sku && r.status === "available" && (!window.WMS_BIZ || WMS_BIZ.match(r, want))).forEach((row) => {
+      if (left <= 0) return;
+      const take = Math.min(left, row.qty);
+      takes.push({
+        wh: row.wh, zone: row.zone, cell: row.cell, sku: row.sku, batch: row.batch, qty: take,
+        bizType: row.bizType, custCode: row.custCode, custMark: row.custMark
+      });
+      left -= take;
+    });
+    if (left > 0) throw new Error("可用库存不足，不能锁定");
+    takes.forEach((row) => {
+      WMS.removeStock(state, Object.assign({}, row, { status: "available" }), row.qty, "出库锁定", doc.id);
+      WMS.addStock(state, Object.assign({}, row, { status: "locked" }), "出库锁定", doc.id);
+    });
+    doc.locks = takes;
+    doc.stockLocked = true;
+  }
+
+  function shipLocked(state, doc, docType) {
+    if (doc.stockLocked && doc.locks && doc.locks.length) {
+      doc.locks.forEach((row) => {
+        WMS.removeStock(state, Object.assign({}, row, { status: "locked" }), row.qty, docType, doc.id);
+      });
+      doc.locks = [];
+      doc.stockLocked = false;
+      return;
+    }
+    deductAvailable(state, doc.wh, doc.sku, doc.qty, docType, doc.id, doc);
+  }
+
   function b2bAdvance(state, id, scanned) {
     const doc = state.b2b.find((x) => x.id === id);
     if (!doc) throw new Error("B2B 出库单不存在");
     const flow = ["待拣货", "待QC", "待装箱", "待交接", "已出库"];
-    if (doc.status === "待拣货") { need(state, ["拣货员"]); doc.status = "待QC"; }
+    if (doc.status === "待拣货") { need(state, ["拣货员"]); lockForOrder(state, doc); doc.status = "待QC"; }
     else if (doc.status === "待QC") { need(state, ["QC"]); doc.status = "待装箱"; }
     else if (doc.status === "待装箱") {
       const scheme = WMS.schemeOf(state, doc.sku);
@@ -267,7 +310,7 @@
     } else if (doc.status === "待交接") {
       doc.scanned = scanned || "";
       shipGuard(state, doc);
-      deductAvailable(state, doc.wh, doc.sku, doc.qty, "B2B出库", doc.id, doc);
+      shipLocked(state, doc, "B2B出库");
       doc.status = "已出库";
       logIface(state, "TMS", "回写", doc.id, "示例运单 TMS-" + doc.id);
       logIface(state, "ERP", "回写", doc.id, "出库完成");
@@ -288,7 +331,7 @@
   function b2dAdvance(state, id, scanned, weight) {
     const doc = state.b2d.find((x) => x.id === id);
     if (!doc) throw new Error("B2D 订单不存在");
-    if (doc.status === "待拣货") { doc.status = "待复核"; }
+    if (doc.status === "待拣货" || doc.status === "待组波") { lockForOrder(state, doc); doc.status = "待复核"; }
     else if (doc.status === "待复核") {
       doc.scanned = scanned || "";
       if (doc.sku && scanned && scanned !== doc.sku && !state.dppCodes.some((c) => c.code === scanned)) throw new Error("复核商品与订单不一致");
@@ -303,7 +346,7 @@
       doc.status = "待交接";
       logIface(state, "TMS", "获取面单", doc.id, "示例面单，含 DG 信息");
     } else if (doc.status === "待交接") {
-      deductAvailable(state, doc.wh, doc.sku, doc.qty, "B2D出库", doc.id, doc);
+      shipLocked(state, doc, "B2D出库");
       doc.status = "已出库";
       logIface(state, "ERP", "回写", doc.id, "跟踪号已回传");
     } else throw new Error("当前状态不能继续");
@@ -328,7 +371,7 @@
   function fbaAdvance(state, id) {
     const doc = state.fba.find((x) => x.id === id);
     if (!doc) throw new Error("FBA 货件不存在");
-    if (doc.status === "待贴标") doc.status = "待装箱";
+    if (doc.status === "待贴标") { lockForOrder(state, doc); doc.status = "待装箱"; }
     else if (doc.status === "待装箱") {
       const scheme = WMS.schemeOf(state, doc.sku);
       if (!scheme) throw new Error("没有包装方案");
@@ -341,7 +384,7 @@
       doc.plan = { ...plan, weight, side };
       doc.status = "待发运";
     } else if (doc.status === "待发运") {
-      deductAvailable(state, doc.wh, doc.sku, doc.qty, "FBA出库", doc.id, doc);
+      shipLocked(state, doc, "FBA出库");
       doc.status = "已出库";
       logIface(state, "TMS", "回写", doc.shipment, "FBA 发运");
     }
@@ -430,6 +473,7 @@
     if (step === "待拣货") {
       if (type === "B2D" && doc.status === "待组波") doc.wave = doc.wave || "WV-SALES";
       if (type === "FBA" && !doc.fnsku) throw new Error("FBA 货件缺少 FNSKU");
+      lockForOrder(state, doc);
       doc.status = type === "B2B" ? "待QC" : type === "FBA" ? "待装箱" : "待复核";
       if (type === "FBA") doc.status = "待复核";
     } else if (step === "待复核") {
@@ -475,7 +519,7 @@
         }
       }
     } else if (step === "待交接") {
-      deductAvailable(state, doc.wh, doc.sku, doc.qty, type + "出库", doc.id, doc);
+      shipLocked(state, doc, type + "出库");
       doc.status = "已出库";
       logIface(state, "TMS", "回写", doc.id, "出库交接完成");
       logIface(state, "ERP", "回写", doc.id, "出库完成");
@@ -620,12 +664,180 @@
     WMS.audit(state, "截单判定", id, "", doc.result);
   }
 
-  function replenish(state, sku, qty) {
-    for (let i = 0; i < Number(qty); i++) {
-      const code = "CS18650-R" + String(state.dppCodes.length + 1).padStart(3, "0");
-      state.dppCodes.unshift({ code, sku, batch: "REPLENISH", status: "已绑定", wh: state.currentWh, order: "" });
+  function ensureDpp(state) {
+    state.dppCodes = state.dppCodes || [];
+    state.dppSegments = state.dppSegments || [];
+    state.dppIntercepts = state.dppIntercepts || [];
+    state.dppBinds = state.dppBinds || [];
+    state.dppEvents = state.dppEvents || [];
+    state.dppTasks = state.dppTasks || [];
+    state.dppLogs = state.dppLogs || [];
+  }
+
+  function dppLog(state, page, event, doc, result, cost) {
+    ensureDpp(state);
+    state.dppLogs.unshift({ page, time: WMS.now().replace("T", " ").slice(0, 16), event, doc, result: result || "成功", cost: cost || "120 ms" });
+  }
+
+  function nextCode(state, sku) {
+    const prefix = String(sku || "CS").replace(/[^A-Z0-9]/gi, "").slice(0, 8).toUpperCase();
+    return prefix + "-" + String(state.dppCodes.length + 1).padStart(6, "0");
+  }
+
+  function applySegment(state, sku, qty) {
+    ensureDpp(state);
+    product(state, sku);
+    const n = Number(qty);
+    if (!n || n < 1) throw new Error("申请数量必须大于 0");
+    const id = "SEG-" + String(state.dppSegments.length + 1).padStart(4, "0");
+    const codes = [];
+    for (let i = 0; i < n; i++) {
+      const code = nextCode(state, sku);
+      state.dppCodes.unshift({ code, sku, batch: id, status: "未使用", wh: state.currentWh, order: "", segment: id });
+      codes.push(code);
     }
-    WMS.audit(state, "历史库存补码", sku, "", String(qty));
+    const row = { id, sku, start: codes[codes.length - 1], end: codes[0], qty: n, status: "未使用", applicant: user(state).name, time: WMS.now().replace("T", " ").slice(0, 16), wh: state.currentWh };
+    state.dppSegments.unshift(row);
+    logIface(state, "DPP", "申请", id, sku + " × " + n);
+    dppLog(state, "WMS-1201", "WMS申请码段", id, "成功", "102 ms");
+    WMS.audit(state, "申请DPP码段", id, "", sku + " × " + n);
+    return row;
+  }
+
+  function printSegment(state, id) {
+    ensureDpp(state);
+    const row = state.dppSegments.find((x) => x.id === id);
+    if (!row) throw new Error("码段不存在");
+    const codes = state.dppCodes.filter((c) => c.segment === id && (c.status === "未使用" || c.status === "已打印"));
+    if (!codes.length) throw new Error("该码段没有可打印的码");
+    codes.forEach((c) => { if (c.status === "未使用") c.status = "已打印"; });
+    row.status = "已打印";
+    state.printJobs = state.printJobs || [];
+    state.printJobs.unshift({ id: "PRN-" + id, type: "DPP码", qty: codes.length, status: "已生成预览" });
+    dppLog(state, "WMS-1201", "打印", id, "成功", "104 ms");
+    WMS.audit(state, "打印DPP码段", id, "未使用", "已打印");
+  }
+
+  function retryDpp(state, page) {
+    ensureDpp(state);
+    const failed = state.dppLogs.filter((r) => r.page === page && String(r.result).indexOf("失败") === 0);
+    if (!failed.length) throw new Error("没有待重试记录");
+    failed.forEach((r) => { r.result = "成功"; r.cost = "98 ms"; });
+    if (page === "WMS-1204") state.dppEvents.forEach((e) => { if (e.synced === "待重试") e.synced = "已回写"; });
+    dppLog(state, page, "失败重试", failed[0].doc, "成功", "98 ms");
+  }
+
+  function simulateIntercept(state, payload) {
+    ensureDpp(state);
+    const need = Number(payload.need || 0);
+    const scanned = Number(payload.scanned || 0);
+    const order = payload.order || ("SIM-" + Date.now().toString().slice(-6));
+    const dest = payload.dest || "DE";
+    const eu = payload.eu !== false;
+    const pass = !eu || scanned >= need;
+    const row = {
+      id: "CK-" + String(state.dppIntercepts.length + 1).padStart(4, "0"),
+      order, dest, eu, need, scanned,
+      status: pass ? "已通过" : "已拦截",
+      wh: payload.wh || state.currentWh,
+      time: WMS.now().replace("T", " ").slice(0, 16)
+    };
+    state.dppIntercepts.unshift(row);
+    if (!pass) {
+      state.exceptions.unshift({ id: "EX-" + order, type: "DPP未绑码", ref: order, status: "待处理", note: "还差 " + (need - scanned) + " 个DPP码" });
+      dppLog(state, "WMS-1202", "通过/拦截", order, "失败·已入重试队列", "251 ms");
+    } else {
+      dppLog(state, "WMS-1202", "通过/拦截", order, "成功", "180 ms");
+    }
+    return row;
+  }
+
+  function bindOutbound(state, orderId, code) {
+    ensureDpp(state);
+    const order = (state.b2d || []).concat(state.b2b || []).concat(state.fba || []).find((o) => o.id === orderId || o.so === orderId || o.shipment === orderId);
+    if (!order) throw new Error("出库单不存在");
+    const item = state.dppCodes.find((c) => c.code === code);
+    if (!item) throw new Error("码不在码池中");
+    if (item.status !== "已绑定" && item.status !== "已打印") throw new Error("当前码状态不能出库绑定");
+    if (item.sku && order.sku && item.sku !== order.sku) throw new Error("DPP码与出库单SKU不一致");
+    item.status = "已出库";
+    item.order = order.id;
+    const dest = order.dest || order.fc || "";
+    const customer = order.customer || order.fc || "";
+    const time = WMS.now().replace("T", " ").slice(0, 16);
+    state.dppBinds.unshift({ code, order: order.id, customer, dest, time, wh: order.wh || state.currentWh, sku: item.sku });
+    logIface(state, "DPP", "回写", code, "出库绑定 " + order.id);
+    dppLog(state, "WMS-1203", "绑定", order.id, "成功", "132 ms");
+    WMS.audit(state, "出库绑定DPP", code, "已绑定", order.id);
+    return { code, order: order.id, customer, dest, time };
+  }
+
+  function writebackStatus(state, code, eventType) {
+    ensureDpp(state);
+    const item = state.dppCodes.find((c) => c.code === code);
+    if (!item) throw new Error("码不在码池中");
+    const map = { 退货: "退回", 报废: "报废", 作废: "作废", 供应商退货: "作废" };
+    const next = map[eventType];
+    if (!next) throw new Error("事件类型无效");
+    const prev = item.status;
+    item.status = next;
+    const time = WMS.now().replace("T", " ").slice(0, 16);
+    state.dppEvents.unshift({ code, event: eventType, status: next, time, wh: item.wh || state.currentWh, synced: "已回写" });
+    logIface(state, "DPP", "回写", code, eventType + " → " + next);
+    dppLog(state, "WMS-1204", "回写DPP状态", code, "成功", "125 ms");
+    WMS.audit(state, "DPP状态回写", code, prev, next);
+  }
+
+  function createReplenishTask(state, sku, wh) {
+    ensureDpp(state);
+    product(state, sku);
+    const warehouse = wh || state.currentWh;
+    const stock = (state.inventory || []).filter((r) => r.wh === warehouse && r.sku === sku && r.status !== "in_transit").reduce((n, r) => n + r.qty, 0);
+    if (!stock) throw new Error("该仓库没有可补码存量");
+    const id = "RP-" + String(state.dppTasks.length + 1).padStart(4, "0");
+    const row = { id, wh: warehouse, sku, stock, done: 0, status: "待打印", time: WMS.now().replace("T", " ").slice(0, 16) };
+    state.dppTasks.unshift(row);
+    WMS.audit(state, "建立补码任务", id, "", sku);
+    return row;
+  }
+
+  function printReplenish(state, id) {
+    ensureDpp(state);
+    const row = state.dppTasks.find((x) => x.id === id);
+    if (!row) throw new Error("补码任务不存在");
+    const left = Math.max(0, row.stock - row.done);
+    if (!left) throw new Error("该任务已补完");
+    for (let i = 0; i < left; i++) {
+      const code = nextCode(state, row.sku);
+      state.dppCodes.unshift({ code, sku: row.sku, batch: row.id, status: "已打印", wh: row.wh, order: row.id, segment: row.id });
+    }
+    row.status = "待绑定";
+    state.printJobs = state.printJobs || [];
+    state.printJobs.unshift({ id: "PRN-" + id, type: "历史补码", qty: left, status: "已生成预览" });
+    WMS.audit(state, "打印补码", id, "待打印", "待绑定");
+  }
+
+  function bindReplenish(state, taskId, code) {
+    ensureDpp(state);
+    const row = state.dppTasks.find((x) => x.id === taskId);
+    if (!row) throw new Error("补码任务不存在");
+    const item = state.dppCodes.find((c) => c.code === code);
+    if (!item) throw new Error("码不在码池中");
+    if (item.status !== "已打印") throw new Error("请扫描已打印的补码");
+    item.status = "已绑定";
+    item.order = taskId;
+    row.done += 1;
+    row.status = row.done >= row.stock ? "已完成" : "进行中";
+    logIface(state, "DPP", "回写", code, "历史补码绑定 " + taskId);
+    WMS.audit(state, "补码绑定", code, "已打印", taskId);
+  }
+
+  function replenish(state, sku, qty) {
+    ensureDpp(state);
+    const task = createReplenishTask(state, sku, state.currentWh);
+    printReplenish(state, task.id);
+    const codes = state.dppCodes.filter((c) => c.order === task.id && c.status === "已打印").slice(0, Number(qty) || task.stock);
+    codes.forEach((c) => bindReplenish(state, task.id, c.code));
   }
 
   function reconcileMigration(state) {
@@ -638,6 +850,9 @@
     createCount, submitCount, approveCount, unpack, acceptLabel, labelPick, labelPrint, labelBind, labelFinish,
     labelBindAll, b2bAdvance, makeWave, sowWave, b2dAdvance, splitParcel, fbaAdvance, createTransfer, recordTransferDiff, transferAdvance, receiveReturn,
     otherInbound, handleDefect, shipSupplierReturn, resolveException, judgeCancel, replenish, reconcileMigration,
-    salesStep, salesAdvance, confirmFgIn, createFgIn, shipProdOut, createProdOut, createOtherOut
+    ensureDpp, applySegment, printSegment, retryDpp, simulateIntercept, bindOutbound, writebackStatus,
+    createReplenishTask, printReplenish, bindReplenish,
+    salesStep, salesAdvance, confirmFgIn, createFgIn, shipProdOut, createProdOut, createOtherOut,
+    lockForOrder, shipLocked
   };
 })();

@@ -22,6 +22,7 @@
       subgroups: [
         ["采购入库", ["WMS-2201", "WMS-2202", "WMS-2203", "WMS-2204", "WMS-2205"]],
         ["生产入库", ["WMS-0506", "WMS-2206"]],
+        ["贴标协同", ["WMS-0707", "WMS-0701", "WMS-0704"]],
         ["其他入库", ["WMS-0507", "WMS-2207", "WMS-0508"]],
         ["入库明细", ["WMS-2208", "WMS-2209"]]
       ]
@@ -55,7 +56,7 @@
     ["合规与追溯", {
       subgroups: [
         ["DG危险品管理", ["WMS-1101", "WMS-1102", "WMS-1103"]],
-        ["DPP协同", ["WMS-1201", "WMS-1202", "WMS-1203", "WMS-1204"]],
+        ["DPP协同", ["WMS-1201", "WMS-1202", "WMS-1203", "WMS-1204", "WMS-1205"]],
         ["产品追溯", ["WMS-2801", "WMS-1005", "WMS-0603"]]
       ]
     }],
@@ -93,6 +94,13 @@
     "WMS-2205": "上架管理",
     "WMS-0501": "采购入库",
     "WMS-0506": "生产完工入库",
+    "WMS-0701": "贴标工单",
+    "WMS-0702": "贴标领料",
+    "WMS-0703": "标签打印",
+    "WMS-0704": "贴码绑定",
+    "WMS-0705": "贴标QC装箱",
+    "WMS-0706": "贴标成品入库",
+    "WMS-0707": "贴标工单作业",
     "WMS-2206": "生产退料入库",
     "WMS-0507": "销售退货入库",
     "WMS-2207": "截单回库",
@@ -160,10 +168,11 @@
     "WMS-1101": "DG出库合规校验",
     "WMS-1102": "DG标签与文件",
     "WMS-1103": "危险品库存隔离",
-    "WMS-1201": "DPP码信息查询",
-    "WMS-1202": "DPP出库校验",
-    "WMS-1203": "DPP码绑定信息",
-    "WMS-1204": "DPP状态同步",
+    "WMS-1201": "DPP码池接收与分配",
+    "WMS-1202": "EU仓出库DPP拦截",
+    "WMS-1203": "出库扫码绑定订单与客户",
+    "WMS-1204": "退货/报废/作废码状态回写",
+    "WMS-1205": "历史库存补码",
     "WMS-2801": "批次追溯",
     "WMS-1005": "序列号追溯",
     "WMS-0603": "出入库记录追溯",
@@ -207,7 +216,14 @@
     "#/f/WMS-1503": "质量与异常管理",
     "#/f/WMS-1504": "质量与异常管理",
     "#/f/WMS-1505": "质量与异常管理",
-    "#/f/WMS-1506": "质量与异常管理"
+    "#/f/WMS-1506": "质量与异常管理",
+    "#/f/WMS-0701": "入库管理",
+    "#/f/WMS-0702": "入库管理",
+    "#/f/WMS-0703": "入库管理",
+    "#/f/WMS-0704": "入库管理",
+    "#/f/WMS-0705": "入库管理",
+    "#/f/WMS-0706": "入库管理",
+    "#/f/WMS-0707": "入库管理"
   };
   function routeItem(id) {
     if (id === "WMS-2001") return ["#/home", menuNames[id] || "仓库运营工作台"];
@@ -281,7 +297,9 @@
     const meta = groupMeta[name] || { id: name, icon: "workbench" };
     const node = { id: meta.id, name, icon: meta.icon, path: "", permission: "", children: [] };
     if (name === "工作台") {
-      node.path = "#/home";
+      node.children = [
+        { id: "WMS-2001", name: "工作台", icon: "", path: "#/home", children: [], permission: "" }
+      ];
       return node;
     }
     if (Array.isArray(spec)) node.children = spec.map(pageNode);
@@ -318,19 +336,21 @@
       "WMS-0706": "装箱完成后成品进入可用库存，并生成箱号。",
       "WMS-0707": "按工单状态查看贴标进度。"
     };
-    const rows = state.labelOrders.map((o) => `<tr><td>${o.id}</td><td>${o.sourceSku}</td><td>${o.qty}</td><td>${o.label}</td><td>${ui().statusTag(o.status)}</td><td>${(o.bound || []).length}</td><td>${o.carton || "—"}</td><td class="ops">
+    const rows = state.labelOrders.map((o) => `<tr><td>${o.id}</td><td>${o.sourceSku}</td><td>${o.targetSku || o.sourceSku}</td><td>${o.qty}</td><td>${o.label}</td><td>${ui().statusTag(o.status)}</td><td>${(o.bound || []).length}</td><td>${o.carton || "—"}</td><td class="ops">
       ${o.status === "待接收" ? opBtn("接收工单", "labelAccept", `data-id="${o.id}"`) : ""}
       ${o.status === "待备料" ? opBtn("领料", "labelPick", `data-id="${o.id}"`) : ""}
       ${o.status === "待打印" ? opBtn("打印标签", "labelPrint", `data-id="${o.id}"`) : ""}
+      ${o.status === "待绑定" ? opBtn("绑定已打印码", "labelBindAll", `data-id="${o.id}"`) : ""}
       ${o.status === "待QC装箱" ? opBtn("QC装箱入库", "labelFinish", `data-id="${o.id}"`) : ""}
     </td></tr>`);
-    const codes = state.dppCodes.filter((c) => c.order === "MOCN-261223-01" || c.status === "已打印").slice(0, 8);
+    const bindOrder = (state.labelOrders.find((o) => o.status === "待绑定") || {}).id || "";
+    const codes = state.dppCodes.filter((c) => c.status === "已打印" || (c.order && state.labelOrders.some((o) => o.id === c.order))).slice(0, 12);
     const progress = ["待接收", "待备料", "待打印", "待绑定", "待QC装箱", "已完成"].map((st) => `<div class="kpi"><div class="k">${st}</div><div class="v">${state.labelOrders.filter((o) => o.status === st).length}</div></div>`).join("");
     return head(id, `
-      <div class="note">${focus[id] || ""} 示例作业单 MOCN-261223-01。打印只生成预览，不连接标签机。</div>
-      ${id === "WMS-0707" ? `<div class="grid kpis">${progress}</div>` : ""}
-      ${ui().table(["工单", "原厂SKU", "数量", "标签", "状态", "已绑定", "箱号", "操作"], rows)}
-      <div class="toolbar block-gap"><input id="bindCode" placeholder="扫描或输入 DPP 码" /><button type="button" class="btn" data-op="labelBind">绑定</button><button type="button" class="btn secondary" data-op="labelBindAll">绑定本工单已打印码</button></div>
+      <div class="note">${focus[id] || ""} 流程：接收工单 → 领料 → 打印标签 → 绑定 DPP 码 → QC 装箱入库。打印只生成预览，不连接标签机。</div>
+      ${id === "WMS-0707" || id === "WMS-0701" ? `<div class="grid kpis">${progress}</div>` : ""}
+      ${ui().table(["工单", "原厂SKU", "成品SKU", "数量", "标签", "状态", "已绑定", "箱号", "操作"], rows)}
+      <div class="toolbar block-gap"><input id="bindOrder" value="${bindOrder}" placeholder="工单号" /><input id="bindCode" placeholder="扫描或输入 DPP 码" /><button type="button" class="btn" data-op="labelBind">绑定</button><button type="button" class="btn secondary" data-op="labelBindAll" data-id="${bindOrder}">绑定本工单已打印码</button></div>
       ${ui().table(["DPP码", "状态", "工单"], codes.map((c) => `<tr><td>${c.code}</td><td>${c.status}</td><td>${c.order || "—"}</td></tr>`))}
     `);
   }
@@ -478,9 +498,7 @@
     if (id === "WMS-1101") return head(id, ui().table(["SKU", "校验结果"], state.products.map((p) => { const r = WMS_OPS.dgCheck(state, p.sku); return `<tr><td>${p.sku}</td><td>${r.ok ? "通过" : "拦截"} · ${r.note}</td></tr>`; })));
     if (id === "WMS-1102") return head(id, `<div class="toolbar list-actions">${btn("预览 DG 标签", "print", `data-type="DG标签"`)}</div><div class="panel" id="printBox">${ui().emptyHtml("还没有 DG 标签预览", "点击预览后生成标签和文件包清单。")}</div>${ui().table(["SKU", "UN", "Section", "标签", "文件包"], state.dg.map((d) => `<tr><td>${d.sku}</td><td>${d.un || "—"}</td><td>${d.section || "—"}</td><td>${d.label}</td><td>${d.un ? "MSDS / UN38.3 摘要" : "无"}</td></tr>`))}`);
     if (id === "WMS-1103") return head(id, `<div class="panel"><p>破损、漏液、起鼓电池进入危险品隔离区。IQC 整批不良会把库存记到不良状态。</p><p>当前不良数量：${WMS.stockSummary(state, state.currentWh).defective}</p><p>隔离库位：${state.currentWh}-DG-01。示例限额：同一库位不超过 200 块。</p></div>`);
-    if (id === "WMS-1201" || id === "WMS-1203" || id === "WMS-1204") return head(id, ui().table(["DPP码", "SKU", "批次", "仓库", "状态", "单据"], state.dppCodes.map((c) => `<tr><td>${c.code}</td><td>${c.sku}</td><td>${c.batch}</td><td>${c.wh}</td><td>${c.status}</td><td>${c.order || "—"}</td></tr>`)));
-    if (id === "WMS-1202") return head(id, `<div class="note">德国仓出库，或目的国为欧盟的订单，复核时必须扫到已绑定 DPP 码。可到出库页用 B2D-3973454 验证：不填码会拦截，填 CS18650-000103 可通过。</div><a class="btn" href="#/f/WMS-0810">去出库复核</a>`);
-    if (id === "WMS-1205") return head(id, `<div class="toolbar"><input id="rpSku" value="CS-18650-3000" /><input id="rpQty" value="2" /><button type="button" class="btn" data-op="replenish">生成补码并绑定</button></div><p>当前仓：${state.currentWh}。补码写入码池，状态为已绑定。</p>`);
+    if (id === "WMS-1201" || id === "WMS-1202" || id === "WMS-1203" || id === "WMS-1204" || id === "WMS-1205") return head(id, `<div class="panel"><p>DPP 页面未能加载，请刷新后重试。</p></div>`);
     if (id.startsWith("WMS-13")) return reportPage(id);
     if (id.startsWith("WMS-14")) return ifacePage(id);
     return head(id, `<div class="panel"><p>${ui().esc(f.desc)}</p><p class="muted">关键字段：${ui().esc(f.fields)}</p><p class="muted">流程：${ui().esc(f.flow)}</p></div>`);
@@ -497,8 +515,8 @@
         if (op === "labelAccept") run(() => WMS_OPS.acceptLabel(state, id), "工单已接收");
         if (op === "labelPick") run(() => WMS_OPS.labelPick(state, id), "已领料");
         if (op === "labelPrint") run(() => WMS_OPS.labelPrint(state, id), "标签预览已生成");
-        if (op === "labelBind") run(() => WMS_OPS.labelBind(state, "MOCN-261223-01", val("bindCode").trim()), "已绑定");
-        if (op === "labelBindAll") run(() => WMS_OPS.labelBindAll(state, "MOCN-261223-01"), "已绑定本工单全部已打印码");
+        if (op === "labelBind") run(() => WMS_OPS.labelBind(state, val("bindOrder").trim(), val("bindCode").trim()), "已绑定");
+        if (op === "labelBindAll") run(() => WMS_OPS.labelBindAll(state, id || val("bindOrder").trim()), "已绑定本工单全部已打印码");
         if (op === "labelFinish") run(() => WMS_OPS.labelFinish(state, id), "已装箱入库");
         if (op === "b2b") run(() => WMS_OPS.b2bAdvance(state, id, val("shipCode")), "B2B 状态已更新");
         if (op === "b2d") run(() => WMS_OPS.b2dAdvance(state, id, val("shipCode"), val("shipWeight")), "B2D 状态已更新");

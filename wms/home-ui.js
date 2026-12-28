@@ -8,6 +8,7 @@
   };
 
   const SHORTCUTS = [
+    { id: "pda", group: "其他常用功能", name: "PDA作业", desc: "打开手持作业页，扫码回写单据和库存", href: "#/pda" },
     { id: "pack", group: "包装与产品", name: "包装查询", desc: "扫描SKU或单号查询三层包装与装数", href: "#/f/WMS-0405" },
     { id: "sku", group: "包装与产品", name: "SKU快速查询", desc: "查询档案、库存、库位和业务属性", href: "#homeSku" },
     { id: "asn", group: "入库作业", name: "到货预约", desc: "创建并管理采购到货 ASN", href: "#/f/WMS-2201" },
@@ -15,6 +16,7 @@
     { id: "put", group: "入库作业", name: "上架作业", desc: "处理待上架任务", href: "#/f/WMS-2205" },
     { id: "issue", group: "生产协同", name: "生产领料任务", desc: "查看领料需求与执行任务", href: "#/f/WMS-2304" },
     { id: "fgin", group: "生产协同", name: "生产入库", desc: "查看完工入库任务", href: "#/f/WMS-0506" },
+    { id: "label", group: "生产协同", name: "贴标工单", desc: "接收工单并完成领料、绑码和成品入库", href: "#/f/WMS-0707" },
     { id: "review", group: "出库与调拨", name: "出库复核", desc: "进入出库扫码复核页面", href: "#/f/WMS-2301" },
     { id: "trout", group: "出库与调拨", name: "调拨申请", desc: "创建或查看仓间调拨", href: "#/f/WMS-0901" },
     { id: "trin", group: "出库与调拨", name: "调拨收货", desc: "目的仓调拨签收", href: "#/f/WMS-0904" },
@@ -27,12 +29,12 @@
 
   const ROLE_DEFAULTS = {
     主管: SHORTCUTS.map((x) => x.id),
-    收货员: ["asn", "recv", "sku", "stock", "alert"],
-    QC: ["recv", "sku", "stock", "alert"],
-    上架员: ["put", "sku", "stock", "count"],
-    拣货员: ["review", "trout", "sku", "stock"],
-    打包员: ["review", "pack", "sku", "print"],
-    贴标员: ["issue", "fgin", "print", "sku"]
+    收货员: ["pda", "asn", "recv", "sku", "stock", "alert"],
+    QC: ["pda", "recv", "sku", "stock", "alert"],
+    上架员: ["pda", "put", "sku", "stock", "count"],
+    拣货员: ["pda", "review", "trout", "sku", "stock"],
+    打包员: ["pda", "review", "pack", "sku", "print"],
+    贴标员: ["pda", "label", "issue", "fgin", "print", "sku"]
   };
 
   function ui() { return window.WMS_UI; }
@@ -67,6 +69,7 @@
     const saved = readJson(SHORT_KEY, {});
     const allow = isMgr() ? SHORTCUTS.map((x) => x.id) : roleDefaults(user().role);
     const ids = (saved[user().id] || roleDefaults(user().role)).filter((id) => allow.indexOf(id) >= 0);
+    if (allow.indexOf("pda") >= 0 && ids.indexOf("pda") < 0) ids.unshift("pda");
     return ids.map((id) => SHORTCUTS.find((x) => x.id === id)).filter(Boolean);
   }
   function lineSku(doc) {
@@ -125,6 +128,22 @@
       owner: ownerOf("T-" + a.id, a.user || ""), stage: a.status === "已出库" ? "已完成" : "待领取",
       role: "贴标员", href: "#/f/WMS-2304", created: (a.time || "").slice(0, 10) || todayText(), status: a.status
     }));
+    (s.labelOrders || []).forEach((a) => rows.push({
+      id: "T-" + a.id, type: "贴标工单", no: a.id, wh: "WH755", zone: "贴标区", qty: a.qty,
+      owner: ownerOf("T-" + a.id, ""), stage: a.status === "已完成" ? "已完成" : (a.status === "待接收" ? "待领取" : "进行中"),
+      role: "贴标员", href: "#/f/WMS-0707", created: a.due || todayText(), status: a.status
+    }));
+    const salesHref = { B2B: "#/f/WMS-2301", B2D: "#/f/WMS-2302", FBA: "#/f/WMS-2303" };
+    [["B2B", s.b2b], ["B2D", s.b2d], ["FBA", s.fba]].forEach(([type, list]) => {
+      (list || []).filter((a) => inScope(a.wh) && a.status !== "已取消").forEach((a) => {
+        const step = window.WMS_OPS && WMS_OPS.salesStep ? WMS_OPS.salesStep(a.status) : a.status;
+        rows.push({
+          id: "T-" + a.id, type: type + "出库", no: a.id, wh: a.wh, zone: "拣货区", qty: a.qty,
+          owner: ownerOf("T-" + a.id, ""), stage: step === "已出库" ? "已完成" : (step === "待拣货" ? "待领取" : "进行中"),
+          role: "拣货员", href: salesHref[type], created: todayText(), status: step
+        });
+      });
+    });
     (s.transfers || []).forEach((a) => {
       if (inScope(a.from) && a.status === "待出库") rows.push({
         id: "T-" + a.id + "-OUT", type: "调拨出库", no: a.id, wh: a.from, zone: "发货暂存区", qty: a.qty,
@@ -238,6 +257,8 @@
       pack("采购入库", mine(asns, "收货员"), (a) => a.status === "已完成", (a) => /待IQC|待收货/.test(a.status), (a) => a.status === "待到货"),
       pack("生产入库", mine((s.fgIns || []).filter((a) => inScope(a.wh)), "上架员"), (a) => a.status === "已完成", () => false, (a) => a.status === "待入库"),
       pack("生产领料", mine((s.prodOuts || []).filter((a) => inScope(a.wh)), "贴标员"), (a) => a.status === "已出库", () => false, (a) => a.status === "待出库"),
+      pack("贴标工单", mine(s.labelOrders || [], "贴标员"), (a) => a.status === "已完成", (a) => a.status !== "待接收" && a.status !== "已完成", (a) => a.status === "待接收"),
+      pack("销售出库", mine([].concat(s.b2b || [], s.b2d || [], s.fba || []).filter((a) => inScope(a.wh) && a.status !== "已取消"), "拣货员"), (a) => a.status === "已出库", (a) => a.status !== "已出库" && a.status !== "待拣货" && a.status !== "待组波" && a.status !== "待贴标", (a) => /待拣货|待组波|待贴标/.test(a.status)),
       pack("上架作业", mine(asns.filter((a) => a.status === "待上架" || a.status === "已完成"), "上架员"), (a) => a.status === "已完成", () => false, (a) => a.status === "待上架"),
       pack("调拨出库", mine((s.transfers || []).filter((a) => inScope(a.from)), "拣货员"), (a) => a.status === "已完成" || a.status === "在途" || a.status === "待签收", () => false, (a) => a.status === "待出库"),
       pack("调拨入库", mine((s.transfers || []).filter((a) => inScope(a.to)), "收货员"), (a) => a.status === "已完成", (a) => a.status === "在途", (a) => a.status === "待签收"),
@@ -477,7 +498,7 @@
       </section>
       <section class="panel home-block">
         <div class="home-block-hd"><h2>${isMgr() ? "今日作业进度" : "我的作业进度"}</h2></div>
-        <p class="muted">统计采购入库、生产入库、生产领料、上架、调拨和盘点。销售出库仍由 PMC 履约，不纳入当前作业统计。</p>
+        <p class="muted">统计采购入库、贴标、生产入库、销售出库、调拨和盘点。点击待办可进入对应作业页。</p>
         <div class="home-progress">${progressRows().map((r) => `<div class="home-progress-row">
           <div class="home-progress-name">${esc(r.type)}</div>
           <div class="home-bar"><i style="width:${r.pct}%"></i></div>
@@ -621,8 +642,8 @@
     if (closeBtn) closeBtn.onclick = closeModal;
     if (kit() && kit().bindModal && uiState.modal) {
       kit().bindModal({ maskId: "appModalMask", kind: uiState.modal === "task" ? "detail" : "form", onClose: closeModal, onMask: closeModal });
-      kit().syncOpen();
     }
+    if (kit() && kit().syncOpen) kit().syncOpen();
     if (kit() && kit().bindOpsMore) kit().bindOpsMore();
   }
 

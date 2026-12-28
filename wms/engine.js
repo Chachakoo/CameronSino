@@ -1,5 +1,5 @@
 (function () {
-  const KEY = "cs-wms-v7";
+  const KEY = "cs-wms-v8";
   const STATUS = {
     available: "可用",
     locked: "锁定",
@@ -14,45 +14,76 @@
   function now() { return new Date().toISOString(); }
   function user(state) { return state.users.find((u) => u.id === state.currentUserId); }
 
-  function isPolandWarehouse(value) {
-    if (typeof value !== "string") return false;
-    return value === "WH-PL" || value.indexOf("WH-PL-") === 0 || value === "波兰仓" || value.indexOf("波兰仓") >= 0;
-  }
-  function dropPolandWarehouse(state) {
+  function fillWarehouseAttrs(row, seedWh) {
+    if (!row || !seedWh) return false;
     let changed = false;
-    const before = (state.warehouses || []).length;
-    state.warehouses = (state.warehouses || []).filter((w) => w && w.code !== "WH-PL" && w.name !== "波兰仓");
-    if (state.warehouses.length !== before) changed = true;
-    Object.keys(state).forEach((key) => {
-      if (!Array.isArray(state[key])) return;
-      const next = state[key].filter((row) => {
-        if (!row || typeof row !== "object") return true;
-        return !Object.keys(row).some((field) => isPolandWarehouse(row[field]));
-      });
-      if (next.length !== state[key].length) {
-        state[key] = next;
+    ["name", "type", "country", "province", "city", "address", "zip", "contact", "phone", "tz", "attr", "remark", "shipAddress", "modules"].forEach((key) => {
+      if (row[key] == null || row[key] === "") {
+        row[key] = seedWh[key];
         changed = true;
       }
     });
-    if (state.currentWh === "WH-PL" || !(state.warehouses || []).some((w) => w.code === state.currentWh)) {
+    if (row.eu == null) { row.eu = !!seedWh.eu; changed = true; }
+    if (row.pmc == null) { row.pmc = !!seedWh.pmc; changed = true; }
+    if (row.defaultShip == null) { row.defaultShip = !!seedWh.defaultShip; changed = true; }
+    if (!row.status) { row.status = seedWh.status || "启用"; changed = true; }
+    if (!row.shipAddress) { row.shipAddress = row.address || seedWh.shipAddress || ""; changed = true; }
+    return changed;
+  }
+  function ensureCanonicalWarehouses(state) {
+    const fresh = window.WMS_SEED();
+    let changed = false;
+    state.warehouses = state.warehouses || [];
+    state.zones = state.zones || [];
+    state.locations = state.locations || [];
+    fresh.warehouses.forEach((seedWh) => {
+      let row = state.warehouses.find((w) => w.code === seedWh.code);
+      if (!row) {
+        state.warehouses.push(clone(seedWh));
+        changed = true;
+      } else {
+        if (!row.shipAddress) {
+          ["name", "type", "country", "tz", "eu", "pmc", "modules", "shipAddress"].forEach((key) => { row[key] = seedWh[key]; });
+          changed = true;
+        }
+        if (fillWarehouseAttrs(row, seedWh)) changed = true;
+      }
+      if (!state.zones.some((z) => z.wh === seedWh.code)) {
+        fresh.zones.filter((z) => z.wh === seedWh.code).forEach((z) => state.zones.push(clone(z)));
+        fresh.locations.filter((l) => l.wh === seedWh.code).forEach((l) => state.locations.push(clone(l)));
+        changed = true;
+      }
+    });
+    const order = fresh.warehouses.map((w) => w.code);
+    state.warehouses.sort((a, b) => {
+      const ia = order.indexOf(a.code);
+      const ib = order.indexOf(b.code);
+      if (ia < 0 && ib < 0) return 0;
+      if (ia < 0) return 1;
+      if (ib < 0) return -1;
+      return ia - ib;
+    });
+    if (!state.whTypes || state.whTypes.join() !== fresh.whTypes.join()) {
+      state.whTypes = fresh.whTypes.slice();
+      changed = true;
+    }
+    if (!state.whModules) {
+      state.whModules = (fresh.whModules || []).slice();
+      changed = true;
+    }
+    if (state.currentWh && !state.warehouses.some((w) => w.code === state.currentWh)) {
       state.currentWh = state.warehouses[0] ? state.warehouses[0].code : "WH755";
       changed = true;
     }
     if (state.migration && Array.isArray(state.migration.rows)) {
       state.migration.rows.forEach((row) => {
-        if (row.item === "仓库" && (row.next === 8 || row.next === 7 || (row.note && row.note.indexOf("波兰仓") >= 0))) {
-          row.next = 5;
-          row.note = "按当前示例维护深圳1仓、深圳2仓、香港仓、美国仓、德国仓";
+        if (row.item === "仓库") {
+          row.next = 8;
+          row.note = "维护深圳1仓、深圳2仓、深圳物料仓、深圳贴纸仓、香港仓、德国仓、美国仓、波兰仓";
           changed = true;
         }
       });
     }
-    (state.ifaceLogs || []).forEach((row) => {
-      if (row && typeof row.payload === "string" && row.payload.indexOf("波兰/德国仓") >= 0) {
-        row.payload = row.payload.replace("波兰/德国仓", "德国仓");
-        changed = true;
-      }
-    });
     return changed;
   }
   function load() {
@@ -64,12 +95,7 @@
     if (!state) return window.WMS_SEED();
     const fresh = window.WMS_SEED();
     Object.keys(fresh).forEach((key) => { if (state[key] == null) state[key] = fresh[key]; });
-    (state.warehouses || []).forEach((w) => {
-      const seedWh = fresh.warehouses.find((item) => item.code === w.code);
-      if (!w.type) w.type = seedWh ? seedWh.type : "成品";
-      if (!w.contact) w.contact = seedWh ? seedWh.contact : "";
-    });
-    if (dropPolandWarehouse(state)) save(state);
+    if (ensureCanonicalWarehouses(state)) save(state);
     let renamed = false;
     (state.barcodeRules || []).forEach((r) => {
       if (r.pattern && r.pattern.indexOf("型号") >= 0) { r.pattern = r.pattern.replace(/型号/g, "SKU"); renamed = true; }

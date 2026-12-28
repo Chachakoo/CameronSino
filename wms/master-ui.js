@@ -28,13 +28,22 @@
     return `<span class="tag ${map[status] || ""}">${esc(status || "—")}</span>`;
   }
   function kit() { return window.WMS_KIT; }
-  function rememberScroll() { uiState.modalScroll = window.scrollY || 0; uiState.whScroll = uiState.modalScroll; }
-  function restoreScroll() { window.scrollTo(0, uiState.modalScroll || uiState.whScroll || 0); }
+  function rememberScroll() { uiState.modalScroll = window.WMS_UI && WMS_UI.pageScrollY ? WMS_UI.pageScrollY() : (window.scrollY || 0); uiState.whScroll = uiState.modalScroll; }
+  function restoreScroll() { const y = uiState.modalScroll || uiState.whScroll || 0; if (window.WMS_UI && WMS_UI.pageScrollTo) WMS_UI.pageScrollTo(y); else window.scrollTo(0, y); }
   function linkBtn(label, attrs, bad) {
     return { html: `<button type="button" class="linkish${bad ? " bad" : ""}" ${attrs}>${label}</button>` };
   }
   function enabledOn(status) { return status !== "停用" && status !== "已停用"; }
   function yn(v) { return v ? "是" : "否"; }
+  function moduleList(value) {
+    if (Array.isArray(value)) return value.filter(Boolean);
+    return String(value || "").split(/[\/,，]/).map((s) => s.trim()).filter(Boolean);
+  }
+  function moduleText(value) {
+    const list = moduleList(value);
+    return list.length ? list.join("、") : "—";
+  }
+  function shipAddressOf(row) { return (row && (row.shipAddress || row.address)) || ""; }
   function pageSlice(list, page) {
     const pages = Math.max(1, Math.ceil(list.length / PAGE));
     const cur = Math.min(Math.max(1, page), pages);
@@ -72,7 +81,7 @@
   function warehouseModalOpen() {
     return !!((uiState.form && uiState.form.kind === "wh") || uiState.whView);
   }
-  function rememberWhScroll() { uiState.whScroll = window.scrollY || 0; }
+  function rememberWhScroll() { uiState.whScroll = window.WMS_UI && WMS_UI.pageScrollY ? WMS_UI.pageScrollY() : (window.scrollY || 0); }
   function captureWhDraft() {
     if (!uiState.form || uiState.form.kind !== "wh" || !document.getElementById("whName")) return;
     uiState.form.data = {
@@ -88,8 +97,14 @@
       phone: val("whPhone"),
       tz: val("whTz"),
       attr: val("whAttr"),
+      eu: val("whEu") === "是",
       pmc: val("whPmc") === "是",
       defaultShip: val("whDefault") === "是",
+      shipAddress: val("whShipAddress"),
+      modules: (state().whModules || ["收货", "IQC", "上架", "存储", "贴标", "拣货", "出库", "调拨", "退货", "盘点"]).filter((name) => {
+        const el = document.getElementById("whMod-" + name);
+        return !!(el && el.checked);
+      }),
       status: kit().switchOn("whStatus") ? "启用" : "停用",
       remark: val("whRemark")
     };
@@ -107,21 +122,26 @@
           ${field("whName", "仓库名称", formWh.name, true, "span-2")}
           ${select("whType", "仓库类型", formWh.type, s.whTypes || ["成品仓"], true)}
           ${select("whAttr", "仓库属性", formWh.attr, ["国内仓", "海外仓"], true)}
+          ${field("whCountry", "国家", formWh.country, true)}
           ${field("whTz", "时区", formWh.tz, true)}
           <div class="section-title">地址信息</div>
-          ${field("whCountry", "所属国家/地区", formWh.country, true)}
           ${field("whProvince", "省/州", formWh.province)}
           ${field("whCity", "城市", formWh.city)}
           ${field("whAddress", "详细地址", formWh.address, false, "span-all")}
+          ${field("whShipAddress", "默认发货地址", shipAddressOf(formWh), true, "span-all")}
           ${field("whZip", "邮政编码", formWh.zip)}
           <div class="section-title">联系人信息</div>
           ${field("whContact", "联系人", formWh.contact)}
           ${field("whPhone", "联系电话", formWh.phone)}
           <div class="section-title">仓库配置</div>
-          ${select("whPmc", "贴标能力", formWh.pmc ? "是" : "否", ["是", "否"])}
+          ${select("whEu", "是否EU（DPP强校验）", formWh.eu ? "是" : "否", ["是", "否"], true)}
+          ${select("whPmc", "是否有PMC贴标能力", formWh.pmc ? "是" : "否", ["是", "否"], true)}
           ${select("whDefault", "默认发货仓", formWh.defaultShip ? "是" : "否", ["是", "否"])}
           ${kit().switchField("whStatus", enabledOn(formWh.status || "启用"))}
-          ${field("whRemark", "备注", formWh.remark)}
+          <div class="span-all"><span class="lbl">启用模块<span class="req">*</span></span>
+            <div class="mod-picks">${(s.whModules || ["收货", "IQC", "上架", "存储", "贴标", "拣货", "出库", "调拨", "退货", "盘点"]).map((name) => `<span class="mod-pick" data-mod-pick="whMod-${esc(name)}">${kit().check({ id: "whMod-" + name, checked: moduleList(formWh.modules).includes(name), label: name })}<span>${esc(name)}</span></span>`).join("")}</div>
+          </div>
+          ${field("whRemark", "备注", formWh.remark, false, "span-all")}
         </div>`,
       footer: `<button class="btn secondary" type="button" id="mdCancel">取消</button><button class="btn" type="button" id="whSave">保存</button>`
     });
@@ -134,17 +154,19 @@
       title: "仓库详情",
       body: `<div class="modal-section"><h3>基础信息</h3><div class="kv-grid">
             ${kvItem("仓库编码", esc(view.code))}${kvItem("仓库名称", esc(view.name))}${kvItem("仓库类型", esc(view.type))}
-            ${kvItem("仓库属性", esc(view.attr))}${kvItem("状态", statusTag(view.status || "启用"))}
+            ${kvItem("仓库属性", esc(view.attr))}${kvItem("国家", esc(view.country))}${kvItem("时区", esc(view.tz))}
+            ${kvItem("状态", statusTag(view.status || "启用"))}
           </div></div>
           <div class="modal-section"><h3>地址信息</h3><div class="kv-grid">
-            ${kvItem("国家/地区", esc(view.country))}${kvItem("省州", esc(view.province))}${kvItem("城市", esc(view.city))}
-            ${kvItem("详细地址", esc(view.address))}${kvItem("邮政编码", esc(view.zip))}
+            ${kvItem("省州", esc(view.province))}${kvItem("城市", esc(view.city))}
+            ${kvItem("详细地址", esc(view.address))}${kvItem("默认发货地址", esc(shipAddressOf(view)))}${kvItem("邮政编码", esc(view.zip))}
           </div></div>
           <div class="modal-section"><h3>联系人信息</h3><div class="kv-grid">
-            ${kvItem("联系人", esc(view.contact))}${kvItem("联系电话", esc(view.phone))}${kvItem("时区", esc(view.tz))}
+            ${kvItem("联系人", esc(view.contact))}${kvItem("联系电话", esc(view.phone))}
           </div></div>
           <div class="modal-section"><h3>仓库配置</h3><div class="kv-grid">
-            ${kvItem("贴标能力", yn(view.pmc))}${kvItem("默认发货仓", yn(view.defaultShip))}
+            ${kvItem("是否EU（DPP强校验）", yn(view.eu))}${kvItem("是否有PMC贴标能力", yn(view.pmc))}${kvItem("默认发货仓", yn(view.defaultShip))}
+            ${kvItem("启用模块", esc(moduleText(view.modules)))}
           </div></div>
           <div class="modal-section"><h3>仓库统计</h3><div class="kv-grid">
             ${kvItem("所属库区数量", String(s.zones.filter((z) => z.wh === view.code).length))}
@@ -174,18 +196,18 @@
     const editing = uiState.form && uiState.form.kind === "wh" ? uiState.form : null;
     const importer = uiState.form && uiState.form.kind === "whImport" ? kit().modal({
       maskId: "appModalMask", size: "import", kind: "import", title: "导入仓库",
-      body: `<div class="modal-section"><h3>下载导入模板</h3><p class="muted">仓库导入模板，CSV 格式。列：仓库编码、名称、类型、国家、城市、时区、属性。</p><button class="btn secondary" type="button" id="whTpl">下载模板</button></div>
+      body: `<div class="modal-section"><h3>下载导入模板</h3><p class="muted">仓库导入模板，CSV 格式。列：仓库编码、名称、类型、国家、时区、是否EU、PMC贴标、默认发货地址、启用模块。</p><button class="btn secondary" type="button" id="whTpl">下载模板</button></div>
       <div class="modal-section"><h3>文件上传</h3><input id="whFile" type="file" accept=".csv,.txt" /><textarea id="whImportText" class="full" rows="5">${esc(uiState.importText)}</textarea></div>
       <div class="modal-section"><h3>导入规则</h3><ul class="muted"><li>导入数据需要经过校验。</li><li>仓库编码必须唯一。</li></ul></div>`,
       footer: `<button class="btn secondary" type="button" id="mdCancel">取消</button><button class="btn" type="button" id="whImportGo">确认导入</button>`
     }) : "";
     const modal = editing ? warehouseFormModal(s, editing) : (importer || (view ? warehouseDetailModal(s, view) : ""));
     const rows = info.rows.map((w) => `<tr>
-      <td>${esc(w.code)}</td><td>${esc(w.name)}</td><td>${esc(w.type)}</td><td>${esc(w.country)}</td><td>${esc(w.city || "")}</td>
+      <td class="col-code">${esc(w.code)}</td><td class="col-name">${esc(w.name)}</td><td>${esc(w.type)}</td><td>${esc(w.country)}</td><td>${esc(w.tz || "")}</td>
+      <td>${yn(w.eu)}</td><td>${yn(w.pmc)}</td><td class="col-note" title="${esc(shipAddressOf(w))}">${esc(shipAddressOf(w) || "—")}</td>
+      <td class="col-note" title="${esc(moduleText(w.modules))}">${esc(moduleText(w.modules))}</td>
       <td>${statusTag(w.status || "启用")}</td>
-      <td class="num">${s.zones.filter((z) => z.wh === w.code).length}</td>
-      <td class="num">${s.locations.filter((l) => l.wh === w.code).length}</td>
-      <td>${kit().ops([linkBtn("详情", `data-wh-view="${esc(w.code)}"`), linkBtn("编辑", `data-wh-edit="${esc(w.code)}"`), linkBtn("删除", `data-ask-confirm="wh:${esc(w.code)}"`, true)])}</td>
+      <td class="col-ops">${kit().ops([linkBtn("详情", `data-wh-view="${esc(w.code)}"`), linkBtn("编辑", `data-wh-edit="${esc(w.code)}"`), linkBtn("删除", `data-ask-confirm="wh:${esc(w.code)}"`, true)])}</td>
     </tr>`);
     return head("WMS-0301", `<div class="list-card"><div class="toolbar">
         <input id="whQ" placeholder="仓库编码、名称" value="${esc(uiState.whQ)}" />
@@ -196,7 +218,7 @@
         <button class="btn secondary" type="button" id="whReset">重置</button>
       </div>
       <div class="toolbar list-actions"><button class="btn secondary" type="button" id="whExport">导出</button><button class="btn secondary" type="button" id="whImport">导入</button><button class="btn" type="button" id="whNew">新增</button></div>
-      <div class="table-wrap"><table><thead><tr>${["仓库编码", "名称", "类型", "国家", "城市", "状态", "库区数", "库位数", "操作"].map((h) => `<th>${h}</th>`).join("")}</tr></thead><tbody>${rows.join("") || `<tr><td colspan="9">${ui().emptyHtml("没有仓库", "调整筛选条件或新增仓库。")}</td></tr>`}</tbody></table></div>
+      <div class="table-wrap"><table><thead><tr><th class="col-code">仓库编码</th><th class="col-name">名称</th><th>类型</th><th>国家</th><th>时区</th><th>是否EU</th><th>PMC贴标</th><th class="col-note">默认发货地址</th><th class="col-note">启用模块</th><th>状态</th><th class="col-ops">操作</th></tr></thead><tbody>${rows.join("") || `<tr><td colspan="11">${ui().emptyHtml("没有仓库", "调整筛选条件或新增仓库。")}</td></tr>`}</tbody></table></div>
       ${pager("wh", info)}</div>${pageModals(modal)}`);
   }
 
@@ -1056,10 +1078,10 @@
 
     click("whFilter", () => { uiState.whQ = val("whQ"); uiState.whType = val("whTypeQ"); uiState.whCountry = val("whCountryQ"); uiState.whStatus = val("whStatusQ"); uiState.whPage = 1; rerender(); });
     click("whReset", () => { uiState.whQ = uiState.whType = uiState.whCountry = uiState.whStatus = ""; uiState.whPage = 1; rerender(); });
-    click("whNew", () => openNew(() => { uiState.form = { kind: "wh", isNew: true, data: { code: "", name: "", type: "成品仓", country: "CN", province: "", city: "", address: "", zip: "", contact: "", phone: "", tz: "Asia/Shanghai", attr: "国内仓", pmc: false, defaultShip: false, status: "启用", remark: "" } }; }));
-    click("whExport", () => download("仓库档案.csv", [["仓库编码", "名称", "类型", "国家", "城市", "时区", "属性", "状态"]].concat(state().warehouses.map((w) => [w.code, w.name, w.type, w.country, w.city, w.tz, w.attr, w.status || "启用"]))));
+    click("whNew", () => openNew(() => { uiState.form = { kind: "wh", isNew: true, data: { code: "", name: "", type: "成品仓", country: "CN", province: "", city: "", address: "", zip: "", contact: "", phone: "", tz: "Asia/Shanghai", attr: "国内仓", eu: false, pmc: false, defaultShip: false, shipAddress: "", modules: ["存储", "出库"], status: "启用", remark: "" } }; }));
+    click("whExport", () => download("仓库档案.csv", [["仓库编码", "名称", "类型", "国家", "时区", "是否EU", "PMC贴标", "默认发货地址", "启用模块", "状态"]].concat(state().warehouses.map((w) => [w.code, w.name, w.type, w.country, w.tz, yn(w.eu), yn(w.pmc), shipAddressOf(w), moduleText(w.modules), w.status || "启用"]))));
     click("whImport", () => openNew(() => { uiState.importText = ""; uiState.form = { kind: "whImport" }; }));
-    click("whTpl", () => download("仓库导入模板.csv", [["仓库编码", "名称", "类型", "国家", "城市", "时区", "属性"], ["WH999", "示例仓", "成品仓", "CN", "深圳", "Asia/Shanghai", "国内仓"]]));
+    click("whTpl", () => download("仓库导入模板.csv", [["仓库编码", "名称", "类型", "国家", "时区", "是否EU", "PMC贴标", "默认发货地址", "启用模块"], ["WH999", "示例仓", "成品仓", "CN", "Asia/Shanghai", "否", "否", "示例发货地址", "存储/出库"]]));
     const whFile = document.getElementById("whFile");
     if (whFile) whFile.onchange = () => readFile(whFile, (text) => { uiState.importText = text; rerender(); });
     click("whImportGo", () => ctx.run(() => {
@@ -1067,7 +1089,7 @@
       let ok = 0; const fails = [];
       lines.slice(1).forEach((line, i) => {
         const c = line.split(/,|\t/).map((s) => s.replace(/^"|"$/g, "").trim());
-        try { WMS_MASTER.saveWarehouse(state(), { code: c[0], name: c[1], type: c[2] || "成品仓", country: c[3] || "CN", city: c[4] || "", tz: c[5] || "Asia/Shanghai", attr: c[6] || "国内仓", status: "启用" }, true); ok += 1; }
+        try { WMS_MASTER.saveWarehouse(state(), { code: c[0], name: c[1], type: c[2] || "成品仓", country: c[3] || "CN", tz: c[4] || "Asia/Shanghai", eu: c[5] === "是", pmc: c[6] === "是", shipAddress: c[7] || "", address: c[7] || "", modules: c[8] || "存储/出库", attr: (c[3] === "CN" ? "国内仓" : "海外仓"), status: "启用" }, true); ok += 1; }
         catch (err) { fails.push("第" + (i + 2) + "行 " + err.message); }
       });
       if (fails.length) throw new Error("成功 " + ok + "，失败 " + fails.length + "：" + fails.join("；"));
@@ -1080,6 +1102,13 @@
       closeForms();
       uiState.form = { kind: "wh", isNew: false, data: Object.assign({}, row) };
       rerender();
+    });
+    document.querySelectorAll("[data-mod-pick]").forEach((box) => {
+      box.onclick = (ev) => {
+        if (ev.target.closest(".check")) return;
+        const input = document.getElementById(box.dataset.modPick);
+        if (input) input.checked = !input.checked;
+      };
     });
     click("whSave", () => {
       captureWhDraft();

@@ -282,7 +282,10 @@
     uiState.modal = "";
     rerender();
   }
-  function resetView() {
+  function resetView(event) {
+    let previousHash = "";
+    try { previousHash = event && event.oldURL ? new URL(event.oldURL, location.href).hash : ""; } catch (err) { previousHash = ""; }
+    if (previousHash.indexOf("#/pda") === 0) uiState.view = "PC";
     uiState.modal = "";
     document.removeEventListener("keydown", onScanEsc);
     if (kit() && kit().syncOpen) kit().syncOpen();
