@@ -1,0 +1,26 @@
+:root {
+  --brand: #6d28d9;
+  --brand-hover: #5b21b6;
+  --brand-hl: #ede9fe;
+  --accent: #8b5cf6;
+  --accent-hover: #7c3aed;
+  --nav: #1e1533;
+  --nav-2: #2c2148;
+  --nav-text: #d8d0ea;
+  --nav-line: #46386a;
+  --nav-active: #3b2a63;
+  --nav-faint: #a598c0;
+  --nav-strong: #f1ecfa;
+  --nav-chev: #b3a6cc;
+  --row-hover: #f7f4fc;
+  --bg: #f5f3f8;
+}
+.brand-mark { background: linear-gradient(135deg, var(--accent), var(--brand)); }
+.hero {
+  background: linear-gradient(100deg, #1e1533 0%, #3b2a63 42%, #5b21b6 74%, #6d28d9 100%);
+}
+.hero .stat {
+  background: linear-gradient(100deg, #3b2a63 0%, #5b21b6 58%, #6d28d9 100%);
+}
+.cards { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+a.btn { text-decoration: none; }
