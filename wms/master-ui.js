@@ -8,8 +8,9 @@
     schQ: "", schSku: "", schStatus: "", schPage: 1, schView: "", schEdit: null, schTool: "",
     bomQ: "", bomLabel: "", bomChannel: "", bomStatus: "", bomPage: 1, bomSel: "",
     stWh: "", stZone: "",
-    recSku: "CS-18650-3000", recResult: null, querySku: "CS-18650-3000", queryQty: "1000", queryOrder: "", queryResult: null,
-    mixText: "CS-18650-3000,20\nCS-21700-5000,6", mixResult: null, importText: "", importResult: null,
+    recSku: "CS-18650-3000", recResult: null, recError: "", querySku: "CS-18650-3000", queryQty: "1000", queryOrder: "", queryResult: null,
+    mixText: "CS-18650-3000,20\nCS-21700-5000,6", mixResult: null, mixError: "", importText: "", importResult: null,
+    schReturn: "", schFromPack: "",
     schImportOpen: false, schImportStep: "upload", schFile: null, schPreview: null, schImports: [], schBusy: false, schScroll: 0,
     form: null, errors: {}, whScroll: 0, modalScroll: 0, formSnap: "", discardOpen: false,
     confirm: null, formStash: null
@@ -706,13 +707,78 @@
   }
   const SCH_HASH = { "WMS-2703": "recommend", "WMS-2704": "import", "WMS-2706": "mix" };
   let lastSchHash = "";
+  function readPackAssist() {
+    try {
+      const raw = sessionStorage.getItem("pmc-pack-assist");
+      if (!raw) return null;
+      return JSON.parse(raw);
+    } catch (e) {
+      return null;
+    }
+  }
+  function clearPackAssist() {
+    try { sessionStorage.removeItem("pmc-pack-assist"); } catch (e) {}
+  }
+  function ensureAssistSkus(lines) {
+    const s = state();
+    let changed = false;
+    (lines || []).forEach((line) => {
+      const sku = String(line.sku || "").trim();
+      if (!sku || s.products.some((p) => p.sku === sku)) return;
+      s.products.push({
+        sku,
+        name: line.name || sku,
+        chemistry: "",
+        voltage: 0,
+        mah: 0,
+        wh: 0,
+        l: 65,
+        w: 37,
+        h: 19,
+        netG: Number(line.weight) || 80,
+        un: "",
+        dpp: false,
+        oem: false,
+        scheme: ""
+      });
+      changed = true;
+    });
+    if (changed && window.WMS && WMS.save) WMS.save(s);
+  }
+  function applyPackAssist(tool) {
+    const assist = readPackAssist();
+    uiState.schReturn = "";
+    uiState.schFromPack = "";
+    uiState.recError = "";
+    uiState.mixError = "";
+    if (!assist || !assist.lines || !assist.lines.length) return;
+    uiState.schReturn = assist.returnHash || "";
+    uiState.schFromPack = assist.packingNumber || "";
+    ensureAssistSkus(assist.lines);
+    if (tool === "recommend") {
+      uiState.recSku = assist.lines[0].sku;
+      uiState.recResult = null;
+      try { uiState.recResult = WMS_MASTER.recommend(state(), uiState.recSku); }
+      catch (err) { uiState.recError = err.message; }
+      return;
+    }
+    if (tool === "mix") {
+      uiState.mixText = assist.lines.map((line) => line.sku + "," + line.qty).join("\n");
+      uiState.mixResult = null;
+      try { uiState.mixResult = WMS_MASTER.mixedPack(state(), assist.lines.map((line) => ({ sku: line.sku, qty: line.qty }))); }
+      catch (err) { uiState.mixError = err.message; }
+    }
+  }
   function applySchemeHash() {
     const hash = location.hash || "";
     if (hash === lastSchHash) return;
     lastSchHash = hash;
     const id = hash.indexOf("#/f/") === 0 ? hash.slice(4) : "";
     const tool = SCH_HASH[id];
-    if (!tool) return;
+    if (!tool) {
+      clearPackAssist();
+      return;
+    }
     uiState.form = null;
     uiState.schView = "";
     if (tool === "import") {
@@ -726,6 +792,7 @@
     }
     uiState.schImportOpen = false;
     uiState.schTool = tool;
+    applyPackAssist(tool);
   }
   function schemeToolModal() {
     if (!uiState.schTool) return "";
@@ -734,16 +801,16 @@
       const r = uiState.recResult;
       return kit().modal({
         maskId: "appModalMask", size: "wide", kind: "form", title: "智能推荐",
-        body: `<div class="form-grid"><label class="span-2"><span class="lbl">SKU</span><select id="recSku">${s.products.map((p) => `<option ${uiState.recSku === p.sku ? "selected" : ""}>${esc(p.sku)}</option>`).join("")}</select></label></div>
-          ${r ? `<div class="kv-grid"><div><span>产品包装盒</span><b>${esc(r.draft.l1)}</b></div><div><span>小包装盒</span><b>${esc(r.draft.l2)} × ${r.draft.n}</b></div><div><span>大外箱</span><b>${esc(r.draft.l3)} × ${r.draft.m}</b></div><div><span>整箱毛重</span><b>${r.calc.grossG} g</b></div><div><span>整箱尺寸</span><b>${esc(r.calc.size)}</b></div><div><span>说明</span><b>${esc(r.note)}</b></div></div><p class="note">${esc(r.risk)}</p>` : `<p class="muted">根据 SKU 尺寸、重量和启用包材推荐包装组合。</p>`}`,
+        body: `${uiState.schFromPack ? `<p class="note">来自装箱清单 ${esc(uiState.schFromPack)}，已带入当前订单 SKU。</p>` : ""}<div class="form-grid"><label class="span-2"><span class="lbl">SKU</span><select id="recSku">${s.products.map((p) => `<option ${uiState.recSku === p.sku ? "selected" : ""}>${esc(p.sku)}</option>`).join("")}</select></label></div>
+          ${r ? `<div class="kv-grid"><div><span>产品包装盒</span><b>${esc(r.draft.l1)}</b></div><div><span>小包装盒</span><b>${esc(r.draft.l2)} × ${r.draft.n}</b></div><div><span>大外箱</span><b>${esc(r.draft.l3)} × ${r.draft.m}</b></div><div><span>整箱毛重</span><b>${r.calc.grossG} g</b></div><div><span>整箱尺寸</span><b>${esc(r.calc.size)}</b></div><div><span>说明</span><b>${esc(r.note)}</b></div></div><p class="note">${esc(r.risk)}</p>` : `<p class="muted">${esc(uiState.recError || "根据 SKU 尺寸、重量和启用包材推荐包装组合。")}</p>`}`,
         footer: `<button class="btn secondary" type="button" id="mdCancel">关闭</button>${r ? `<button class="btn secondary" type="button" id="recGo">重新生成</button><button class="btn" type="button" id="recSave">保存为草稿</button>` : `<button class="btn" type="button" id="recGo">生成推荐</button>`}`
       });
     }
     const r = uiState.mixResult;
     return kit().modal({
       maskId: "appModalMask", size: "wide", kind: "form", title: "混装计算",
-      body: `<label class="stack"><span class="lbl">SKU与数量，每行一个</span><textarea id="mixText" class="full" rows="4">${esc(uiState.mixText)}</textarea></label>
-        ${r ? `<div class="kv-grid"><div><span>建议外箱</span><b>${r.cartons}</b></div><div><span>总重量</span><b>${r.weight} g</b></div><div><span>总 Wh</span><b>${r.wh}</b></div><div><span>利用率</span><b>${r.util}%</b></div><div><span>外箱尺寸</span><b>${r.box.outL}×${r.box.outW}×${r.box.outH}</b></div></div><p class="note">${esc(r.note)}</p>${ui().table(["SKU", "数量", "方案"], r.lines.map((l) => `<tr><td>${esc(l.sku)}</td><td class="num">${l.qty}</td><td>${esc(l.scheme ? l.scheme.id : "无生效方案")}</td></tr>`))}` : `<p class="muted">按多SKU数量计算建议外箱数和装箱明细。</p>`}`,
+      body: `${uiState.schFromPack ? `<p class="note">来自装箱清单 ${esc(uiState.schFromPack)}，已带入当前订单 SKU 与数量。</p>` : ""}<label class="stack"><span class="lbl">SKU与数量，每行一个</span><textarea id="mixText" class="full" rows="4">${esc(uiState.mixText)}</textarea></label>
+        ${r ? `<div class="kv-grid"><div><span>建议外箱</span><b>${r.cartons}</b></div><div><span>总重量</span><b>${r.weight} g</b></div><div><span>总 Wh</span><b>${r.wh}</b></div><div><span>利用率</span><b>${r.util}%</b></div><div><span>外箱尺寸</span><b>${r.box.outL}×${r.box.outW}×${r.box.outH}</b></div></div><p class="note">${esc(r.note)}</p>${ui().table(["SKU", "数量", "方案"], r.lines.map((l) => `<tr><td>${esc(l.sku)}</td><td class="num">${l.qty}</td><td>${esc(l.scheme ? l.scheme.id : "无生效方案")}</td></tr>`))}` : `<p class="muted">${esc(uiState.mixError || "按多SKU数量计算建议外箱数和装箱明细。")}</p>`}`,
       footer: `<button class="btn secondary" type="button" id="mdCancel">关闭</button><button class="btn" type="button" id="mixGo">计算混装</button>`
     });
   }
@@ -1010,6 +1077,10 @@
     uiState.matView = "";
     uiState.schView = "";
     uiState.schTool = "";
+    uiState.schReturn = "";
+    uiState.schFromPack = "";
+    uiState.recError = "";
+    uiState.mixError = "";
     uiState.schImportOpen = false;
     uiState.schBusy = false;
     uiState.schImportStep = "upload";
@@ -1046,7 +1117,14 @@
       rerender();
       return;
     }
+    const back = uiState.schReturn;
+    const fromPackTool = back && (uiState.schTool === "recommend" || uiState.schTool === "mix");
+    if (fromPackTool) clearPackAssist();
     closeForms();
+    if (fromPackTool) {
+      location.hash = back;
+      return;
+    }
     rerender();
     restoreScroll();
   }
@@ -1303,9 +1381,9 @@
     click("scFilter", () => { uiState.schQ = val("scQ"); uiState.schSku = val("scSkuQ"); uiState.schStatus = val("scStatusQ"); uiState.schPage = 1; rerender(); });
     click("scReset", () => { uiState.schQ = uiState.schSku = uiState.schStatus = ""; uiState.schPage = 1; rerender(); });
     click("scNew", () => openNew(() => { uiState.form = { kind: "sch", isNew: true, data: { id: "", name: "", sku: state().products[0].sku, customer: "通用", channel: "默认", type: "标准包装", isDefault: false, liner: "", l1: "PB-C18", l2: "SB-50", l3: "CT-A", qtyA: 1, n: 12, m: 8, remark: "", status: "草稿" } }; }));
-    click("scRecommend", () => openNew(() => { uiState.schTool = "recommend"; }));
+    click("scRecommend", () => openNew(() => { clearPackAssist(); uiState.schTool = "recommend"; uiState.schReturn = ""; uiState.schFromPack = ""; uiState.recError = ""; }));
     click("scQuery", () => { location.hash = "#/f/WMS-0405"; });
-    click("scMix", () => openNew(() => { uiState.schTool = "mix"; }));
+    click("scMix", () => openNew(() => { clearPackAssist(); uiState.schTool = "mix"; uiState.schReturn = ""; uiState.schFromPack = ""; uiState.mixError = ""; }));
     document.querySelectorAll("[data-sc-edit]").forEach((btn) => { btn.onclick = () => openNew(() => { uiState.form = { kind: "sch", isNew: false, data: Object.assign({}, state().schemes.find((s) => s.id === btn.dataset.scEdit)) }; }); });
     document.querySelectorAll("[data-sc-view]").forEach((btn) => { btn.onclick = () => { rememberScroll(); closeForms(); uiState.schView = btn.dataset.scView; rerender(); }; });
     click("scDetailEdit", () => {
@@ -1412,13 +1490,13 @@
         uiState.schBusy = false;
       }, "导入完成：成功 " + okRows.length + " 条草稿");
     });
-    click("recGo", () => { try { uiState.recSku = val("recSku"); uiState.recResult = WMS_MASTER.recommend(state(), uiState.recSku); rerender(); } catch (err) { ctx.fail(err.message); } });
+    click("recGo", () => { try { uiState.recSku = val("recSku"); uiState.recError = ""; uiState.recResult = WMS_MASTER.recommend(state(), uiState.recSku); rerender(); } catch (err) { uiState.recError = err.message; ctx.fail(err.message); } });
     click("recSave", () => ctx.run(() => {
       const d = uiState.recResult.draft;
       WMS_MASTER.saveScheme(state(), Object.assign({ id: "REC-" + d.sku, name: d.sku + " 推荐方案", customer: "通用", channel: "默认", type: "标准包装", isDefault: false }, d), true);
       closeForms();
     }, "推荐方案已保存为草稿"));
-    click("mixGo", () => { try { uiState.mixText = val("mixText"); const lines = uiState.mixText.split(/\n/).map((s) => s.trim()).filter(Boolean).map((line) => { const [sku, qty] = line.split(/[,\t]/); return { sku: sku.trim(), qty: qty }; }); uiState.mixResult = WMS_MASTER.mixedPack(state(), lines); rerender(); } catch (err) { ctx.fail(err.message); } });
+    click("mixGo", () => { try { uiState.mixText = val("mixText"); uiState.mixError = ""; const lines = uiState.mixText.split(/\n/).map((s) => s.trim()).filter(Boolean).map((line) => { const [sku, qty] = line.split(/[,\t]/); return { sku: sku.trim(), qty: qty }; }); uiState.mixResult = WMS_MASTER.mixedPack(state(), lines); rerender(); } catch (err) { uiState.mixError = err.message; ctx.fail(err.message); } });
 
     document.querySelectorAll("[data-ask-confirm]").forEach((btn) => {
       btn.onclick = () => {
@@ -1554,5 +1632,10 @@
     "#/f/WMS-2706": schemePage
   });
   window.WMS_MASTER_BIND = bind;
-  window.WMS_MASTER_RESET = () => { lastSchHash = ""; closeForms(); };
+  window.WMS_MASTER_RESET = () => {
+    lastSchHash = "";
+    closeForms();
+    const hash = location.hash || "";
+    if (hash !== "#/f/WMS-2703" && hash !== "#/f/WMS-2706") clearPackAssist();
+  };
 })();

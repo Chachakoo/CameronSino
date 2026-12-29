@@ -59,7 +59,9 @@
   function findPage(hash) {
     const id = moduleOf(hash);
     if (!id) return null;
-    const local = localHash(hash);
+    let local = localHash(hash);
+    if (id === "pmc" && local.indexOf("#/packing-detail/") === 0) local = "#/packing";
+    if (id === "ops" && window.OPS_UI) local = OPS_UI.listParent(hash);
     const page = allPages(id).find((item) => item.href === local);
     return page ? Object.assign({ module: id }, page, { href: moduleHash(id, page.href) }) : null;
   }
@@ -74,14 +76,17 @@
     const local = localHash(hash);
     const cls = level === 3 ? "erp-l3" : "erp-l2";
     if (item.children) {
-      const subOpen = openSubs.has(item.label) || item.children.some((child) => child.href === local);
+      const subOpen = openSubs.has(item.label) || item.children.some((child) => child.href === local || (id === "ops" && window.OPS_UI && OPS_UI.listParent(hash) === child.href));
       return `<div class="erp-group ${subOpen ? "open" : ""}">
         <button class="${cls}" type="button" data-sub="${esc(item.label)}"><span>${esc(item.label)}</span><span class="erp-chev">${subOpen ? "▾" : "▸"}</span></button>
         <div class="erp-children">${item.children.map((child) => itemHtml(id, child, hash, 3)).join("")}</div>
       </div>`;
     }
     const href = moduleHash(id, item.href);
-    return `<a class="${cls} ${hash === href ? "active" : ""}" href="${href}">${esc(item.label)}</a>`;
+    const active = hash === href
+      || (href === "#/pmc/packing" && (hash || "").indexOf("#/pmc/packing-detail/") === 0)
+      || (id === "ops" && window.OPS_UI && ("#/ops" + OPS_UI.listParent(hash).replace(/^#/, "")) === href);
+    return `<a class="${cls} ${active ? "active" : ""}" href="${href}">${esc(item.label)}</a>`;
   }
   function navHtml(hash) {
     const id = moduleOf(hash);
@@ -157,8 +162,10 @@
     const cfg = configs[id];
     const page = findPage(hash);
     const def = pageDef(hash);
-    const row = detailId && def ? (def.rows || []).find((item) => item.id === detailId) : null;
-    const title = page ? page.label : "页面不存在";
+    const packing = window.PMC_PACKING && PMC_PACKING.isPackingHash(hash);
+    const opsPage = id === "ops" && window.OPS_UI && OPS_UI.isOpsHash(hash);
+    const row = !packing && !opsPage && detailId && def ? (def.rows || []).find((item) => item.id === detailId) : null;
+    const title = opsPage ? OPS_UI.titleOf(hash) : (packing ? PMC_PACKING.titleOf(hash) : (page ? page.label : "页面不存在"));
     const switchOptions = [
       ["wms", "WMS 仓库管理"],
       ["ops", "OPS 订单履约"],
@@ -187,9 +194,13 @@
         <section class="erp-main">
           <div class="erp-tags"><span class="erp-tag">${esc(title)}</span></div>
           <div class="erp-content">
-            ${!page || !def
+            ${opsPage
+              ? OPS_UI.contentHtml(hash)
+              : packing
+              ? PMC_PACKING.contentHtml(hash)
+              : (!page || !def
               ? `<div class="erp-detail"><h1>页面不存在</h1></div>`
-              : row ? detailHtml(id, def, row) : `${filterHtml(def)}${tableHtml(def)}`}
+              : row ? detailHtml(id, def, row) : `${filterHtml(def)}${tableHtml(def)}`)}
           </div>
         </section>
       </div>`;
@@ -238,6 +249,8 @@
         ctx.render();
       };
     });
+    if (window.PMC_PACKING && PMC_PACKING.isPackingHash(location.hash || "")) PMC_PACKING.bind(ctx);
+    if (window.OPS_UI && OPS_UI.isOpsHash(location.hash || "")) OPS_UI.bind(ctx);
     document.querySelectorAll("[data-detail]").forEach((btn) => {
       btn.onclick = () => { detailId = btn.dataset.detail; ctx.render(); };
     });
@@ -249,6 +262,8 @@
 
   function resetView() {
     detailId = "";
+    if (window.PMC_PACKING) PMC_PACKING.resetView();
+    if (window.OPS_UI) OPS_UI.resetView();
   }
 
   window.WMS_MODULES = {
